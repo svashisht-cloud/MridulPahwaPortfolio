@@ -1,0 +1,75 @@
+import { CONTACT, SITE_NAME, SOCIALS, whatsappUrl } from "@/lib/site-config";
+
+const FOOTER_HEADLINE = "Let's create together.";
+const headSplit = FOOTER_HEADLINE.lastIndexOf(" ") + 1;
+const headStart = FOOTER_HEADLINE.slice(0, headSplit);
+const headLast = FOOTER_HEADLINE.slice(headSplit);
+
+/**
+ * Sitewide footer: a booking call-to-action headline (opens Calendly), a bottom
+ * row of links, and the name set edge-to-edge as a cropped signature.
+ */
+export function SiteFooter() {
+	const links = [
+		{ label: "Email", href: `mailto:${CONTACT.email}`, external: false },
+		{ label: "WhatsApp", href: whatsappUrl(), external: true },
+		...SOCIALS.map((s) => ({ ...s, external: true })),
+	];
+
+	return (
+		<footer className="site-footer">
+			<div className="site-footer__inner">
+				<a className="site-footer__cta" href={CONTACT.calendlyUrl} target="_blank" rel="noopener noreferrer">
+					<span className="site-footer__eyebrow">Book a 20-min call</span>
+					<span className="site-footer__headline">
+						{headStart}
+						{/* Last word + arrow never break apart. */}
+						<span className="whitespace-nowrap">
+							{headLast}
+							<svg className="site-footer__arrow" viewBox="0 0 48 48" aria-hidden="true">
+								<path d="M10 38L38 10M16 10h22v22" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+							</svg>
+						</span>
+					</span>
+				</a>
+
+				<div className="site-footer__bar">
+					<p>
+						© {new Date().getFullYear()} {SITE_NAME}
+					</p>
+					<ul>
+						{links.map((l) => (
+							<li key={l.label}>
+								<a href={l.href} {...(l.external ? { target: "_blank", rel: "noopener noreferrer" } : {})}>
+									{l.label}
+								</a>
+							</li>
+						))}
+					</ul>
+				</div>
+			</div>
+
+			{/* Signature: SVG textLength makes the name span the full width at any size; the viewBox fits the full letters. */}
+			<div className="site-footer__signature" aria-hidden="true">
+				<svg viewBox="-6 0 1012 122" preserveAspectRatio="xMidYMid meet">
+					<defs>
+						<linearGradient id="sig-fade" x1="0" y1="0" x2="0" y2="1">
+							<stop offset="0" stopColor="#fff" stopOpacity="0.9" />
+							<stop offset="1" stopColor="#fff" stopOpacity="0.35" />
+						</linearGradient>
+					</defs>
+					<text
+						x="0"
+						y="118"
+						textLength="1000"
+						lengthAdjust="spacingAndGlyphs"
+						fill="url(#sig-fade)"
+						style={{ fontFamily: "var(--font-raleway), sans-serif", fontWeight: 300, fontSize: 158 }}
+					>
+						{SITE_NAME.toUpperCase()}
+					</text>
+				</svg>
+			</div>
+		</footer>
+	);
+}
