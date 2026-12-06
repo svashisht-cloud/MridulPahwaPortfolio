@@ -4,17 +4,18 @@
 #   scripts/prepare-samples.sh <folder-of-originals>
 #
 # Writes, for every JPEG in the folder:
-#   public/sample/1200/<slug>.jpg   (longest-width 1200, never upscaled)
-#   public/sample/2560/<slug>.jpg   (width 2560, never upscaled)
+#   sample-media/1200/<slug>.jpg   (longest-width 1200, never upscaled)
+#   sample-media/2560/<slug>.jpg   (width 2560, never upscaled)
 # and src/lib/sample-manifest.json with each ORIGINAL's oriented pixel size.
 #
-# Uses macOS `sips` only, so no npm dependency. public/sample/ is gitignored;
+# Uses macOS `sips` only, so no npm dependency. sample-media/ is gitignored; upload it
+# to the media bucket with `npm run media:samples:local` (or `-- --remote`);
 # re-run this script to regenerate it.
 set -euo pipefail
 
 SRC="${1:?usage: scripts/prepare-samples.sh <folder-of-originals>}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-OUT="$ROOT/public/sample"
+OUT="$ROOT/sample-media"
 MANIFEST="$ROOT/src/lib/sample-manifest.json"
 WIDTHS=(1200 2560)
 

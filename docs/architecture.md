@@ -1,20 +1,20 @@
 # Architecture
 
 ## Overview
-Public portfolio for Mridul Pahwa (photo and video) on Cloudflare's free plans: home slides, portfolios, projects, project pages, about (placeholder), contact (call, WhatsApp, email form), search, header and footer. Content comes from typed sample data for now; D1, R2, Access and the admin are planned.
+Public portfolio for Mridul Pahwa (photo and video) on Cloudflare's free plans: home slides, portfolios, projects, project pages, about (placeholder), contact (call, WhatsApp, email form), search, header and footer. Content and contact settings come from D1 (seeded with sample data, locally and remotely); pages are prerendered and served from an R2 page cache, and only a publish re-renders a page. An admin at `/admin` (behind Cloudflare Access) creates and edits projects, uploads photos to R2 and publishes. Photos are stored pre-sized (1200 and 2560, made in the browser at upload) and served by the Worker at `/media/*` until the domain exists.
 
 ## Stack and services
 | Piece | Choice | Status |
 | --- | --- | --- |
 | Framework | Next.js 16.4 (App Router, TS, Tailwind 4) | built |
-| Hosting | Cloudflare Workers via `@opennextjs/cloudflare` | built (not deployed) |
+| Hosting | Cloudflare Workers via `@opennextjs/cloudflare` | deployed to `https://mridul-portfolio.nucaluregaming.workers.dev` (temporary address) |
 | Smooth scroll | `lenis` | built |
-| Tests | vitest | built |
-| Database | D1 | planned |
-| Photo storage | R2 + custom domain `media.<domain>` | planned |
-| Resizing | Cloudflare image transformations (`/cdn-cgi/image/`) | planned (local stand-in built) |
-| Page cache | OpenNext incremental cache on R2 | planned |
-| Admin auth | Cloudflare Access + `jose` JWT check | planned |
+| Tests | vitest (102 tests) | built |
+| Database | D1, plain SQL + `wrangler d1 migrations` (no ORM) | built; remote DB in APAC, migrated and seeded |
+| Photo storage | R2: `mridul-portfolio-media` (web copies) + `mridul-portfolio-originals` (private); served at `/media/*` by the Worker, `media.<domain>` after launch | built; remote buckets created, samples uploaded |
+| Resizing | In the admin's browser at upload (canvas, WebP 0.85, JPEG fallback); no Cloudflare resizing | built |
+| Page cache | OpenNext R2 incremental cache + D1 tag cache, on-demand revalidation | built; remote bucket and tag DB created |
+| Admin auth | Cloudflare Access (team `broad-sound-96ad`) + `jose` JWT check | live: whole workers.dev address behind Access |
 | Video | YouTube embeds, click-to-load | built (facade) |
 | Booking | Calendly link (button on /contact) | built (placeholder URL) |
 | Contact email | Workers `send_email` binding (Email Routing) | built (placeholder addresses) |
@@ -24,68 +24,111 @@ Public portfolio for Mridul Pahwa (photo and video) on Cloudflare's free plans: 
 - `CLAUDE.md`: rules and commands. Imports this file and `AGENTS.md`.
 - `AGENTS.md`: written by `next dev`. Points at the version-matched docs in `node_modules/next/dist/docs/`.
 - `docs/spec.md`: the full build spec. `docs/decisions.md` is the decision log.
-- `wrangler.jsonc`: Worker config: assets, `IMAGES`, `WORKER_SELF_REFERENCE`, `SEND_EMAIL` bindings, and the `CONTACT_TO_EMAIL`/`CONTACT_FROM_EMAIL` vars. Run `npm run cf-typegen` after editing it.
-- `open-next.config.ts`: OpenNext config (R2 cache not enabled yet).
+- `wrangler.jsonc`: Worker config. `main` is `worker.ts`. Bindings: assets, `IMAGES` (unused; was for next/image), `WORKER_SELF_REFERENCE`, `SEND_EMAIL`, `DB` (`mridul-portfolio`) and `NEXT_TAG_CACHE_D1` (`mridul-portfolio-tags`), both D1 in APAC; R2 `NEXT_INC_CACHE_R2_BUCKET` (`mridul-portfolio-cache`), `MEDIA_BUCKET` (`mridul-portfolio-media`) and `ORIGINALS_BUCKET` (`mridul-portfolio-originals`); vars `CONTACT_TO_EMAIL`/`CONTACT_FROM_EMAIL` and `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` (the Access app on the workers.dev address; not secrets). `env.build` repeats the D1 bindings with `DB` set to `"remote": true`; it is only for the deploy build (never `wrangler deploy --env build`). Keep its database ids in step with the top level. Run `npm run cf-typegen` after editing it.
+- `.dev.vars` (gitignored): `D1_QUERY_LOG=1`, and `ADMIN_DEV_EMAIL` (skips the admin login, honoured only on localhost).
+- `worker.ts`: Worker entry; a small router in front of `.open-next/worker.js`. It serves `GET /media/*` from `MEDIA_BUCKET`, checks the Access JWT for `/admin*` and `/api/admin*` (on the URL-decoded path), and streams `PUT /api/admin/upload` into R2, all without booting Next. With `D1_QUERY_LOG=1` it logs `[d1] GET /path app=N (s stmts) tags=N (s stmts)` per request (round trips to `DB` and to the tag cache).
+- `open-next.config.ts`: R2 incremental cache, D1 tag cache, `enableCacheInterception`. No queue.
+- `migrations/`: D1 schema (`0001_init.sql`), applied with `npm run db:migrate:local`.
+- `scripts/seed.mts`: writes `db/seed.sql` (gitignored) from the sample data; `npm run db:seed:local` runs it and applies it. Idempotent: it replaces all rows.
 - `next.config.ts`: redirects `/book` to `/contact#book`.
-- `scripts/prepare-samples.sh`: originals become `public/sample/{1200,2560}/` plus `src/lib/sample-manifest.json`.
-- `src/app/layout.tsx`: root layout: `SmoothScroll`, then skip link, `SiteHeader` (gets the search index), `<main>`, `SiteFooter`, `BackToTop`.
+- `scripts/prepare-samples.sh`: originals become `sample-media/{1200,2560}/` (gitignored, not deployed) plus `src/lib/sample-manifest.json`.
+- `scripts/upload-samples.mts`: `npm run media:samples:local` (`-- --remote` for the real bucket) copies `sample-media/` into `MEDIA_BUCKET` at `<width>/<r2_key>` with `wrangler r2 bulk put`.
+- `src/app/layout.tsx`: root layout: `<html>`, `<body>`, font and `globals.css` only.
+- `src/app/(site)/`: every public page (a route group, so URLs have no `(site)`). `(site)/layout.tsx` wraps them in `SiteChrome`. `src/app/not-found.tsx`: the 404, also inside `SiteChrome`.
 - `src/app/globals.css`: all site CSS: variables, header and mobile menu, home slides, grids, project column, contact, search, footer.
-- `src/app/page.tsx`: home: one sticky full-screen slide per published project.
-- `src/app/portfolios/page.tsx`: category cards. `portfolios/[category]/page.tsx` is a static project grid per category.
-- `src/app/work/page.tsx`: "Projects": a grid of every published project.
-- `src/app/work/[slug]/page.tsx`: the project page (static).
-- `src/app/contact/page.tsx`: book a call, WhatsApp, and the enquiry form.
-- `src/app/about/page.tsx`: placeholder bio.
-- `src/app/api/contact/route.ts`: POST: validate, then `env.SEND_EMAIL.send()`. This is the only dynamic route.
+- `src/app/(site)/page.tsx`: home: one sticky full-screen slide per featured project (`getHomeSlides()`).
+- `src/app/(site)/portfolios/page.tsx`: category cards. `portfolios/[category]/page.tsx` is a project grid per category.
+- `src/app/(site)/work/page.tsx`: "Projects": a grid of every published project.
+- `src/app/(site)/work/[slug]/page.tsx`: the project page.
+- `src/app/(site)/contact/page.tsx`: book a call, WhatsApp, and the enquiry form.
+- `src/app/(site)/about/page.tsx`: bio from the `about` setting (placeholder text).
+- `src/app/api/contact/route.ts`: POST: validate, then `env.SEND_EMAIL.send()`.
+- `src/app/admin/`: `page.tsx` is a static shell (no data) rendering `AdminApp`; `layout.tsx` (no site chrome, `noindex`) imports `admin.css`.
+- `src/app/api/admin/`: JSON routes, each calling `adminContext()` (auth) first: `me`, `projects` (GET list, POST create), `projects/[id]` (GET, PATCH, DELETE), `projects/reorder`, `projects/[id]/media` (POST: save an uploaded photo's row), `projects/[id]/media/reorder`, `media/[id]` (PATCH alt/layout, DELETE), `categories` (GET, POST), `upload` (PUT; the `next dev` twin of the streamed upload in `worker.ts`).
+- `src/app/media/[width]/[...key]/route.ts`: the `next dev` twin of `/media/*` in `worker.ts`.
+- `src/app/search-index.json/route.ts`: the search index as a static, cached JSON route.
 - `src/components/SmoothScroll.tsx`: Lenis provider plus `useSmoothScroll()` (`stop`, `start`, `scrollTo`, `lenis`).
 - `src/components/SiteHeader.tsx`: split nav (Home, Portfolios, Projects | name | About, Contact, Search). It is `overlay` (fixed, transparent, white) on `/` and `solid` (sticky, white) elsewhere, condenses after 100px, and has a burger menu at 960px and below.
-- `src/components/SearchOverlay.tsx`: full-screen search over the static index.
-- `src/components/SiteFooter.tsx`: booking headline (Calendly), link row, and the full-width name signature.
+- `src/components/SearchOverlay.tsx`: full-screen search; fetches `/search-index.json` once, on first open.
+- `src/components/SiteFooter.tsx`: booking headline (Calendly), link row, and the full-width name signature. Takes `settings`; hides links whose setting is empty.
 - `src/components/ContactForm.tsx`: client form: validation, honeypot, status messages.
 - `src/components/MediaImage.tsx`: the only `<img>` for stored photos (takes a `sizes` preset).
+- `src/components/SiteChrome.tsx`: the public frame: settings, `SmoothScroll`, skip link, `SiteHeader`, `<main>`, `SiteFooter`, `BackToTop`.
+- `src/components/admin/`: the admin UI (client). `AdminApp` (bar, views `/admin` and `/admin?project=<id>` via `history.pushState`), `ProjectList` (create, publish, home toggle, reorder, delete), `ProjectEditor` (details, publishing, credits, inline new category), `MediaGrid` (reorder, cover, alt, full width, delete), `Uploader` (drop zone, two files at a time, per-file progress), `resize.ts` (browser resizing), `api.ts` (fetch and XHR upload with progress), `useReorder` (HTML5 drag plus arrow buttons), `ConfirmDialog` (`<dialog>`).
 - `src/components/`: also `ProjectGrid` (two-up cover cards), `ScrollCue` (home "SCROLL" chevron), `BackToTop` (appears after 600px), `YouTubeFacade` (thumbnail, then nocookie iframe on click) and `useScrolledPast` (scroll-threshold hook).
-- `src/lib/images.ts`: `imageUrl()`, `buildSrcSet()`, `IMAGE_WIDTHS`, `IMAGE_SIZES`.
-- `src/lib/types.ts`: `Project`, `Media` (`ImageMedia | YouTubeMedia`), `ProjectWithMedia`.
-- `src/lib/projects.ts`: data access: `getPublishedProjects`, `getProjectBySlug`, `getRelatedProjects`, `getCover`, `getCategories`/`getCategory`, `getSearchIndex`.
+- `src/lib/images.ts`: `imageUrl()`, `buildSrcSet()`, `variantKey()`, `isImageWidth()`, `IMAGE_WIDTHS`, `IMAGE_SIZES`.
+- `src/lib/media/`: `keys.ts` (key formats and validation), `serve.ts` (`serveMedia()`), `upload.ts` (`parseUploadRequest()`, `handleUpload()`, size and type limits).
+- `src/lib/admin/`: `auth.ts` (`verifyAdmin()`, `isAdminPath()`), `validate.ts` (admin input parsing, `slugify()`; shared with the UI), `api.ts` (route plumbing: `adminContext()`, `readJson()`, `errorResponse()`, `deletePhotoObjects()`, `publishChange()`, `publishEverything()`).
+- `src/lib/types.ts`: `Project`, `Category`, `Media` (`ImageMedia | YouTubeMedia`), `ProjectWithMedia`, `ProjectCard`, `CategoryWithProjects`, `Settings`, `SearchEntry`.
+- `src/lib/data/`: the data layer. Pages import only `@/lib/data` (`index.ts`): `getProject`, `listProjects`, `getCategory`, `listCategories`, `getHomeSlides`, `getSettings`, `getSearchIndex`, `listProjectSlugs`, `listCategorySlugs`, each wrapped in React `cache()`.
+  - `db.ts`: `getDb()` via `getCloudflareContext({ async: true })` (works in the Worker, `next dev` and `next build`).
+  - `queries.ts`: all SQL, each function one round trip (`db.batch` for several statements). Takes a `Db` so tests can run it on SQLite.
+  - `mappers.ts`: rows to types (JSON parsing, 0/1 to boolean, bad values to safe defaults). `related.ts`: `pickRelated()`. `seed-sql.ts`: content to seed SQL.
+  - `admin.ts`: admin reads and writes (drafts included): list, get, create, update, delete, reorder, media add/update/delete/reorder, categories, and `adminPublishState()` (slug, status, category and the projects whose related row lists it).
+  - `sqlite-test-db.ts` + `node-sqlite.d.ts`: test-only in-memory SQLite (Node's `node:sqlite`) with the real migrations and seed.
+- `src/lib/revalidate.ts`: `revalidateContent(paths, {layout})` and `pathsForProject(project, relatedTo)`.
 - `src/lib/search.ts`: `searchProjects()`: every term must match, title matches rank first, ignores accents.
 - `src/lib/contact.ts`: `parseContact()` (shared by the client and the Worker), the email text, and header-safe `oneLine()`.
-- `src/lib/site-config.ts`: `SITE_NAME`, nav, contact (WhatsApp, Calendly, email) and socials. Contact values are **placeholders**.
-- `src/lib/sample-data.ts`: 7 sample projects (6 published, 1 draft) from `sample-manifest.json`.
+- `src/lib/site-config.ts`: `SITE_NAME`, nav and `whatsappUrl(settings.whatsapp)`. Contact details and socials are in the `settings` table.
+- `src/lib/sample-data.ts`: seed content only: 7 sample projects (6 published, 1 draft), 4 categories and **placeholder** settings.
 - `src/lib/scroll-config.ts`: Lenis tuning and scroll thresholds.
 - `src/lib/layout-config.ts`: `CAP_IMAGE_HEIGHT`, `PAIR_PORTRAITS`, `PORTRAIT_MAX_RATIO`, `PAIR_MAX_LOOKAHEAD`.
 - `src/lib/rows.ts`: `groupMediaRows()`: pairs portraits into rows (pulls the next portrait up when needed).
 - `src/lib/*.test.ts`: unit tests.
 
 ## Data model
-D1 schema (**planned**, from `docs/spec.md`):
+D1 schema (`migrations/0001_init.sql`):
 ```sql
-projects(id TEXT PK, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT, category TEXT,
+categories(id TEXT PK, slug TEXT UNIQUE NOT NULL, name TEXT NOT NULL, description TEXT,
+           cover_media_id TEXT, sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)
+projects(id TEXT PK, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, description TEXT,
+         category_id TEXT → categories(id) ON DELETE SET NULL, client TEXT,
+         credits TEXT NOT NULL DEFAULT '[]',           -- JSON [{label, url}]
          cover_media_id TEXT, status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published')),
-         sort_order INTEGER NOT NULL DEFAULT 0, shoot_date TEXT, created_at TEXT, updated_at TEXT)
+         sort_order INTEGER NOT NULL DEFAULT 0, featured INTEGER NOT NULL DEFAULT 0 CHECK (featured IN (0,1)),
+         home_order INTEGER, shoot_date TEXT, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)
 media(id TEXT PK, project_id TEXT NOT NULL → projects(id) ON DELETE CASCADE,
       kind TEXT NOT NULL CHECK (kind IN ('image','youtube')), r2_key TEXT, youtube_id TEXT,
       width INTEGER, height INTEGER, blur_data TEXT, alt TEXT, title TEXT,
-      sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT)
-settings(key TEXT PK, value TEXT NOT NULL)   -- JSON values: bio, contact_email, calendly_url, socials, hero
-INDEX media_project_order(project_id, sort_order); INDEX projects_status_order(status, sort_order)
+      layout TEXT NOT NULL DEFAULT 'auto' CHECK (layout IN ('auto','full')),
+      sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL)
+      -- CHECKs: an image needs r2_key, width > 0, height > 0; a youtube item needs youtube_id
+settings(key TEXT PK, value TEXT NOT NULL)   -- JSON values, keys below
+INDEX projects(status, sort_order); projects(featured, home_order); projects(category_id, sort_order);
+      media(project_id, sort_order); categories(sort_order)
 ```
-
-TypeScript types in use now (`src/lib/types.ts`, camelCase of the columns): `Project`, `ImageMedia` (`kind: 'image'`), `YouTubeMedia` (`kind: 'youtube'`), and `ProjectWithMedia` = `Project` + `media[]` in sort order.
-
-**Proposed, needs approval:** `Project.links?: {label, href}[]`, for the client and credit links under a project. It isn't in the schema yet; it would be a JSON `links` column on `projects`.
+- **Settings keys:** `whatsapp` `{number, message}`, `calendly_url` (string), `contact_email` (string), `socials` `[{label, url}]`, `about` `{heading, body: string[]}`. A missing or malformed key falls back to an empty default, and the UI hides what's empty.
+- **Covers:** a project's cover is `cover_media_id` if it is one of its photos, else its first photo. A category's cover is its `cover_media_id`, else its first published project's cover.
+- **Home:** `featured = 1` published projects ordered by `home_order` (nulls last), then `sort_order`.
+- **`r2_key`** names a photo everywhere: `MEDIA_BUCKET` holds `1200/<r2_key>` and `2560/<r2_key>`, `ORIGINALS_BUCKET` holds `<r2_key>` (the uploaded file, its type and filename in R2 metadata). Uploads use `photos/<projectId>/<mediaId>.<webp|jpg>` (the web copies' format); samples use `photos/<projectId>/<file>.jpg` and have no originals.
+- Timestamps are ISO-8601 UTC text. Types (`src/lib/types.ts`) are the camelCase of the columns; rows become types only in `mappers.ts`.
+- **Local data:** `npm run db:migrate:local && npm run db:seed:local` (state in `.wrangler/state`). Remote: `npx wrangler d1 migrations apply DB --remote` for new migrations. The remote DB was seeded once with `wrangler d1 execute DB --remote --file db/seed.sql`; never run that again on real content (the seed replaces everything).
 
 ## Rendering and caching
-- Every page is prerendered at build time: `/`, `/work`, `/work/[slug]`, `/portfolios`, `/portfolios/[category]`, `/contact` and `/about`. Dynamic segments use `generateStaticParams` with `dynamicParams = false`, so unknown or draft slugs return 404. No page needs per-request CPU.
-- The only Worker-executed route is `POST /api/contact`: one JSON parse and one binding call.
-- Search runs in the browser. The index (slug, title, category, description) is serialised into the layout, which is fine for tens of projects. Revisit if it grows into the hundreds.
-- Static assets are served by Workers Assets, which is free and doesn't count as Worker requests. `public/_headers` makes `/_next/static/*` immutable.
-- Planned: once D1 exists, pages come from the OpenNext R2 incremental cache and are revalidated on publish.
+- **Pages are rendered once, then served from the page cache.** Every page is prerendered at build: `/`, `/work`, `/work/[slug]`, `/portfolios`, `/portfolios/[category]`, `/contact`, `/about` and `/search-index.json`. No page reads headers or cookies.
+- **Build-time data:** `next build` reads D1 through wrangler's `getPlatformProxy` (`getCloudflareContext({ async: true })`), which means **local** D1 in `.wrangler/state` for `npm run build`/`preview`. `npm run deploy` and `npm run upload` build with `NEXT_DEV_WRANGLER_ENV=build`, so the deployed cache is prerendered from **remote** D1.
+- **The cache:** OpenNext copies the build output into the R2 incremental cache (`NEXT_INC_CACHE_R2_BUCKET`): `preview` into local R2, `deploy` into remote R2. Keys include the build id, so each deploy starts from its own prerendered set. Entries from older builds are orphaned; add an R2 lifecycle rule later.
+- **Steady state** (verified with the query log): a request reads the page from R2 and makes 0 `DB` queries, plus **1 small tag-cache read** on `NEXT_TAG_CACHE_D1`. `enableCacheInterception` serves it without booting the Next server.
+- **Publishing:** admin writes call `publishChange(before, after)` (`src/lib/admin/api.ts`): for each state that is published, `pathsForProject(state, state.relatedTo)`, before and after the change (so renames, category changes and unpublishing also refresh the old pages). Drafts re-render nothing. Project reordering calls `publishEverything()`. Underneath, `revalidateContent(paths)` calls `revalidatePath()`. That writes the paths to the tag cache; the next request for each path re-renders it (layout `getSettings()` + one page batch = 2 round trips) and stores it. Other pages are untouched. There is no queue, because there is no time-based revalidation.
+  - Use `pathsForProject(project, relatedTo)` for the full set a project publish affects: its page, `/work`, `/`, `/portfolios`, its category page, `/search-index.json`, and the project pages whose "More projects" row lists it.
+  - Settings changes affect the header, footer, contact and about pages: `revalidateContent(["/"], { layout: true })` re-renders everything.
+- **Dynamic segments** use `dynamicParams = true`, so a project or category published later renders on its first request without a redeploy. Unknown and draft slugs 404, and the 404 is cached too. Cost: the first request for a never-seen slug renders once (2 round trips).
+- **Per-page D1 budget:** at most 2 round trips (settings + one `db.batch` of up to 3 statements), and only when rendering.
+- **Search:** `/search-index.json` (slug, title, category, description) is a static route handler, cached and revalidated like a page. The overlay fetches it on first open.
+- **Worker-executed routes:** `POST /api/contact`, `/api/admin/*`, and `GET /media/*` (in `worker.ts`, no Next boot; 1 R2 read). Static assets are served by Workers Assets (free, not Worker requests). `public/_headers` makes `/_next/static/*` immutable.
+- **Later (needs the custom domain):** the regional cache with `bypassTagCacheOnCacheHit` plus automatic cache purge would remove the per-request tag-cache read.
 
 ## Media
 - **URL helper (`src/lib/images.ts`):** the only place image URLs are built. There are exactly two widths, `1200 | 2560`; a third fails typecheck and throws at runtime.
   - `sizes` presets: `IMAGE_SIZES` (project column), `FULL_BLEED_SIZES` (`100vw`: home slides, footer banner) and `GRID_SIZES` (two-up cards) and `PAIR_SIZES` (half a portrait pair). Every preset still uses the same 2 widths.
-  - With `NEXT_PUBLIC_MEDIA_BASE` set: `${base}/cdn-cgi/image/width=W,quality=85,format=auto/${r2Key}`.
-  - Without it (current local mode): `/sample/W/<basename of r2Key>`, served from the pre-generated files. These are never upscaled; small originals stay at their own size.
+  - Without `NEXT_PUBLIC_MEDIA_BASE` (now): `/media/W/<r2Key>`, served by the Worker from `MEDIA_BUCKET` with `Cache-Control: public, max-age=31536000, immutable` and ETag/304 (keys are never reused). Only the two widths and keys matching `photos/<id>/<file>` are served; never the originals bucket.
+  - With it set (after launch): `${base}/W/<r2Key>`, the same objects straight from the bucket's custom domain. No `/cdn-cgi/image/`.
+- **Upload pipeline** (admin, `src/components/admin/`):
+  1. Checks: JPEG, PNG or WebP; ≤ 100 MB (the Workers request body limit); ≤ 100 MP and ≤ 20,000 px a side.
+  2. `createImageBitmap` (applies EXIF orientation), then halving steps on a canvas to 2560 and 1200 wide, never upscaled. WebP at 0.85, or JPEG at 0.85 if the browser can't encode WebP. A 16px JPEG `blur_data`. Output is sRGB: P3 files may shift slightly.
+  3. `PUT /api/admin/upload?target=2560|1200|original&key=…` for each file (XHR, for progress). `worker.ts` streams the body into R2 (bytes never parsed; verified with a 60 MB file in preview). Keys must be `photos/<existing project>/<uuid>.<webp|jpg>`; types and `Content-Length` are checked (web copies ≤ 20 MB).
+  4. `POST /api/admin/projects/<id>/media` saves the row last (after checking the 1200 copy exists), so a failed upload leaves no row. A failed save can leave unreferenced objects.
+  5. Deleting a photo or project removes its rows, then its 3 objects per photo.
 - **`<img>` rules:** plain `<img>` with `width`/`height` = the original's pixel size, `srcset` = 1200w + 2560w plus a `sizes` preset. The first image on a page is `eager` with `fetchpriority=high`; the rest are `lazy`. No `next/image`.
 - **Project page layout:**
   - One centered column, `--column-max: 1110px`, with `--column-pad: 15px` side padding below 1140px.
@@ -94,13 +137,14 @@ TypeScript types in use now (`src/lib/types.ts`, camelCase of the columns): `Pro
     - A portrait pairs with the next unused portrait. If that one isn't adjacent, it's pulled up beside it from up to `PAIR_MAX_LOOKAHEAD` (6) items ahead; this is the only reordering. With no partner in reach, it stays single. Videos and landscapes never pair.
     - Cells use `flex-grow` = aspect ratio, so both photos get the same height with no crop.
     - With the height cap on, the row is limited to `90vh × (r1 + r2) + gap` wide.
-    - Below 600px pairs stack. Each half uses `PAIR_SIZES`. Planned: an admin per-photo override (needs a D1 column).
+    - A photo with `layout = 'full'` never pairs; portraits pair around it.
+    - Below 600px pairs stack. Each half uses `PAIR_SIZES`.
   - No text above the media: the page opens on the first image directly under the header.
-  - After the last item comes the title (bold), then the description and links, centered, small and muted grey. Then three related projects (the next three published in sort order, wrapping) in three columns with uppercase titles.
+  - After the last item comes the title (bold), then the description, client and credit links, centered, small and muted grey. Then three related projects (the next three published in sort order, wrapping) in three columns with uppercase titles.
   - Height cap: when `CAP_IMAGE_HEIGHT` is on, each image is `width: min(100%, 90vh × ratio)` and centered, using the stored ratio `--ar` so space is reserved before load. When it's off, every image is full column width.
   - YouTube items are a 16:9 box at full column width.
-- **Covers:** `getCover()` uses `coverMediaId`. Sample data picks each project's first landscape photo, since full-screen slides crop portraits badly.
-- **Home:** each published project is a `100svh` sticky `<section>`, so the next slide scrolls up over the previous one. The cover is `object-fit: cover`, with a centered "- TITLE -" link at 60% height. Only the first slide's image is eager.
+- **Covers:** chosen in SQL (see Data model). Sample data picks each project's first landscape photo, since full-screen slides crop portraits badly.
+- **Home:** each featured project is a `100svh` sticky `<section>`, so the next slide scrolls up over the previous one. The cover is `object-fit: cover`, with a centered "- TITLE -" link at 60% height. Only the first slide's image is eager.
 - **Footer:** a dark panel with a dot grid and warm glow (`--footer-accent: #e8b874`). "BOOK A 20-MIN CALL" and a giant "Let's create together. ↗" link to Calendly, then a row with © and Email/WhatsApp/social links. Last, "MRIDUL PAHWA" as an SVG `<text>` with `textLength=1000`, so it spans the footer width at any size, with full letters inside the footer padding and a soft fade.
 - **Favicon:** `public/favicon.svg`, an "MP" monogram drawn as paths, in white on a black rounded square.
 - **Header:** see `SiteHeader` above. The name sits in the middle, with Raleway uppercase and wide tracking.
@@ -119,32 +163,34 @@ TypeScript types in use now (`src/lib/types.ts`, camelCase of the columns): `Pro
 - `prefers-reduced-motion: reduce` means Lenis isn't created (native scroll), and it reacts if the setting changes.
 - `useSmoothScroll()` exposes `stop()` and `start()` for the lightbox. Under native scroll these lock and unlock `html` overflow. It also exposes `scrollTo()`.
 
-## Auth (planned)
-- Cloudflare Access protects `/admin*` and `/api/admin*`, with an email one-time-code login for two allowed emails.
-- Every admin route and server action verifies `Cf-Access-Jwt-Assertion` with `jose`, against the team's signing keys and the AUD tag (a Worker secret), through one shared helper. Requests without a valid token get a 401.
-- R2 uploads use URLs presigned with `aws4fetch`, using a bucket-scoped API token stored as Worker secrets.
+## Auth
+- **Cloudflare Access** (one-time email code) protects the **whole** workers.dev address until launch (only Shubh, Mridul and anyone added can see the site), enabled from the Worker's Domains & Routes settings. Verified: every path, `/media/*` included, redirects to the Access login, and a forged token is stopped by Access. At launch: public pages on the domain, Access only on `<domain>/admin*` and `/api/admin*`, `workers_dev` and `preview_urls` off.
+- **Token check:** `verifyAdmin()` (`src/lib/admin/auth.ts`) verifies `Cf-Access-Jwt-Assertion` with `jose` (RS256, issuer `https://<ACCESS_TEAM_DOMAIN>`, audience `ACCESS_AUD`, keys from `/cdn-cgi/access/certs`, cached per isolate). It runs in `worker.ts` for every admin path and again in every `/api/admin/*` handler. Missing config → 503 (fails closed); bad or missing token → 401.
+- **Dev bypass:** `ADMIN_DEV_EMAIL` (`.dev.vars` only) signs you in, but only when the request host is `localhost`, `127.0.0.1` or `[::1]`.
+- **Uploads** go through the Worker with the bucket bindings: no R2 API token, presigned URLs or bucket CORS.
 
 ## Free-tier limits
 | Limit | Free | Our guard |
 | --- | --- | --- |
-| Worker size | 3 MB gzip | currently **≈1.0 MB** gzip (1,039 KiB, 2026-12-06); no heavy dependencies |
+| Worker size | 3 MB gzip | currently **≈1.15 MB** gzip (1,147 KiB with the admin and `jose`, 2026-12-06); no heavy dependencies |
 | CPU per request | 10 ms | static or cached public pages |
-| Requests | 100k a day | static assets don't count |
-| Image resizes | 5,000 unique a month | 2 widths only, so about 2,500 photos |
-| D1 | 5M rows read and 100k written a day; 50 queries per request | indexes; 1–2 batched queries per page |
-| R2 | 10 GB-month | about $0.015/GB beyond that |
+| Requests | 100k a day | static assets don't count; until launch each photo view is 1 Worker request (`/media/*`, browser-cached for a year) |
+| Image resizes | 5,000 unique a month | not used: the browser makes both copies at upload |
+| D1 | 5M rows read and 100k written a day; 50 queries per request | indexes; ≤2 round trips per render, 0 app queries on cache hits; 1 tag-cache read per hit |
+| R2 (page cache) | 10 GB; 1M writes, 10M reads a month | 1 read per page hit (100k/day ≈ 3M/month) |
+| R2 (photos) | 10 GB-month shared by all buckets | originals (~25 MB each) + 2 web copies (~1–3 MB); about $0.015/GB beyond |
 | Static asset file | 25 MiB each | originals never go in `public/` |
 
 ## Status and next steps
-**Built:** everything in the Overview, plus Lenis, the image helper, portrait pairing and 30 unit tests. Dev and preview both work.
+**Built:** everything in the Overview, plus Lenis, the image helper, portrait pairing, D1 with migrations and seed, the data layer, the R2 page cache with on-demand revalidation, the admin with browser-resized photo uploads, and 102 unit tests. Verified locally (`next dev` UI in a browser: create, upload 13–19 MB files, cover, alt, full width, reorder by arrows, publish, delete; preview: 60 MB streamed upload, publish re-renders only the affected pages, admin fails closed without Access). Not tested: drag-and-drop reordering by mouse, upload CPU time on the real Worker.
 
 **Next:**
-1. D1 schema and migrations (decide between Drizzle and plain SQL), with `projects.ts` reading D1.
-2. Access and the JWT helper, then the admin.
-3. R2 uploads.
-4. Real about content, the lightbox (using `useSmoothScroll().stop/start`), and SEO extras (`sitemap.xml`, `robots.txt`).
-5. Replace the placeholders in `src/lib/site-config.ts` (WhatsApp, Calendly, email, socials) and the `wrangler.jsonc` contact vars. Later these move to the D1 `settings` table.
+1. Signed-in check on the live site: upload a real photo and confirm CPU time for the upload `PUT` and `/media` GETs with `wrangler tail` (deployed 2026-12-06 with the admin, Access on, both photo buckets created, samples uploaded, `REVALIDATE_SECRET` deleted).
+2. Custom domain: attach it to the Worker, attach `media.<domain>` to `mridul-portfolio-media` and set `NEXT_PUBLIC_MEDIA_BASE`, narrow Access to `/admin*` and `/api/admin*`, set `"workers_dev": false`, `"preview_urls": false` and `metadataBase`.
+3. Admin extras: settings editor, YouTube links (oEmbed), category rename/cover/order, home-slide order.
+4. The lightbox (using `useSmoothScroll().stop/start`) and SEO extras (`sitemap.xml`, `robots.txt`).
+5. Replace the placeholder settings (WhatsApp, Calendly, email, socials, about) and the `wrangler.jsonc` contact vars.
 6. Set `metadataBase` once the domain is known; the build currently warns about it.
 7. Rename the Worker if the client wants a different name. It is currently `mridul-portfolio` in `wrangler.jsonc` and `package.json`.
 
-**TODO before the first production deploy:** set `"workers_dev": false` and `"preview_urls": false` in `wrangler.jsonc`. Either one left on would bypass Access on the custom domain.
+**TODO when the domain goes live:** set `"workers_dev": false` and `"preview_urls": false` in `wrangler.jsonc`. Until then Access covers the whole workers.dev address; after the move, either one left on would bypass the `/admin`-only Access app on the domain.

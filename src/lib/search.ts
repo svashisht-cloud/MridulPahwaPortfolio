@@ -1,4 +1,4 @@
-import type { SearchEntry } from "./projects";
+import type { SearchEntry } from "./types";
 
 const norm = (s: string) =>
 	s

@@ -7,8 +7,8 @@
  * `maxLookahead` items. That is the only reordering: everything else keeps
  * its stored order. A portrait with no partner in reach stays single.
  *
- * Planned: an admin per-photo override ("keep full width" / "pair"), stored in
- * D1. It would feed into `isPairable` below.
+ * A photo with `layout: 'full'` (set per photo in D1) never pairs: it keeps a
+ * full-width row of its own.
  */
 import type { ImageMedia, Media } from "./types";
 
@@ -26,7 +26,7 @@ export interface RowOptions {
 export const aspectRatio = (m: ImageMedia) => m.width / m.height;
 
 function isPairable(m: Media, maxRatio: number): m is ImageMedia {
-	return m.kind === "image" && m.width > 0 && m.height > 0 && aspectRatio(m) <= maxRatio;
+	return m.kind === "image" && m.layout !== "full" && m.width > 0 && m.height > 0 && aspectRatio(m) <= maxRatio;
 }
 
 export function groupMediaRows(media: Media[], { enabled, portraitMaxRatio, maxLookahead }: RowOptions): MediaRow[] {

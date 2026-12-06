@@ -5,22 +5,18 @@ const KEY = "photos/p1/m1.jpg";
 const BASE = "https://media.example.com";
 
 describe("imageUrl", () => {
-	it("builds the Cloudflare resize URL when a media base is set", () => {
-		expect(imageUrl(KEY, 1200, BASE)).toBe(
-			"https://media.example.com/cdn-cgi/image/width=1200,quality=85,format=auto/photos/p1/m1.jpg",
-		);
-		expect(imageUrl(KEY, 2560, BASE)).toBe(
-			"https://media.example.com/cdn-cgi/image/width=2560,quality=85,format=auto/photos/p1/m1.jpg",
-		);
+	it("points at the stored copy on the media domain when a base is set", () => {
+		expect(imageUrl(KEY, 1200, BASE)).toBe("https://media.example.com/1200/photos/p1/m1.jpg");
+		expect(imageUrl(KEY, 2560, BASE)).toBe("https://media.example.com/2560/photos/p1/m1.jpg");
 	});
 
 	it("tolerates a trailing slash on the base and a leading slash on the key", () => {
 		expect(imageUrl("/" + KEY, 1200, BASE + "/")).toBe(imageUrl(KEY, 1200, BASE));
 	});
 
-	it("serves pre-generated sample files when no base is set", () => {
-		expect(imageUrl(KEY, 1200, "")).toBe("/sample/1200/m1.jpg");
-		expect(imageUrl(KEY, 2560, "")).toBe("/sample/2560/m1.jpg");
+	it("goes through the Worker's /media route when no base is set", () => {
+		expect(imageUrl(KEY, 1200, "")).toBe("/media/1200/photos/p1/m1.jpg");
+		expect(imageUrl(KEY, 2560, "")).toBe("/media/2560/photos/p1/m1.jpg");
 	});
 
 	it("rejects any width other than 1200 and 2560", () => {
@@ -37,8 +33,8 @@ describe("buildSrcSet", () => {
 		expect(entries[1]).toBe(`${imageUrl(KEY, 2560, BASE)} 2560w`);
 	});
 
-	it("works in sample mode", () => {
-		expect(buildSrcSet(KEY, "")).toBe("/sample/1200/m1.jpg 1200w, /sample/2560/m1.jpg 2560w");
+	it("works without a media base", () => {
+		expect(buildSrcSet(KEY, "")).toBe("/media/1200/photos/p1/m1.jpg 1200w, /media/2560/photos/p1/m1.jpg 2560w");
 	});
 });
 

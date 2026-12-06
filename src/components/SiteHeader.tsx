@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import type { SearchEntry } from "@/lib/projects";
 import { HEADER_CONDENSE_AT } from "@/lib/scroll-config";
 import { NAV_LEFT, NAV_RIGHT, SITE_NAME } from "@/lib/site-config";
 import { SearchOverlay } from "./SearchOverlay";
@@ -13,7 +12,7 @@ import { useScrolledPast } from "./useScrolledPast";
 const isActive = (pathname: string, href: string) =>
 	href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(href + "/");
 
-export function SiteHeader({ searchIndex }: { searchIndex: SearchEntry[] }) {
+export function SiteHeader() {
 	const pathname = usePathname();
 	const condensed = useScrolledPast(HEADER_CONDENSE_AT);
 	const { stop, start } = useSmoothScroll();
@@ -108,7 +107,7 @@ export function SiteHeader({ searchIndex }: { searchIndex: SearchEntry[] }) {
 				</ul>
 			</div>
 
-			<SearchOverlay open={searchOpen} onClose={closeSearch} index={searchIndex} />
+			<SearchOverlay open={searchOpen} onClose={closeSearch} />
 		</>
 	);
 }

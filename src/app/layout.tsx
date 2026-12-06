@@ -1,10 +1,5 @@
 import type { Metadata } from "next";
 import { Raleway } from "next/font/google";
-import { BackToTop } from "@/components/BackToTop";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
-import { SmoothScroll } from "@/components/SmoothScroll";
-import { getSearchIndex } from "@/lib/projects";
 import { SITE_NAME } from "@/lib/site-config";
 import "./globals.css";
 
@@ -20,6 +15,7 @@ export const metadata: Metadata = {
 	description: "Photography and videography portfolio.",
 };
 
+/** Shared by the public site ((site)/layout.tsx) and the admin (admin/layout.tsx). */
 export default function RootLayout({
 	children,
 }: Readonly<{
@@ -30,17 +26,7 @@ export default function RootLayout({
 			<head>
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
 			</head>
-			<body className={`${raleway.variable} antialiased`}>
-				<SmoothScroll>
-					<a href="#main" className="skip-link">
-						Skip to content
-					</a>
-					<SiteHeader searchIndex={getSearchIndex()} />
-					<main id="main">{children}</main>
-					<SiteFooter />
-					<BackToTop />
-				</SmoothScroll>
-			</body>
+			<body className={`${raleway.variable} antialiased`}>{children}</body>
 		</html>
 	);
 }

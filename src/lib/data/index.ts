@@ -1,0 +1,34 @@
+/**
+ * The public site's data layer. Pages and components import only from here.
+ *
+ * Each call is one D1 round trip, deduped within a render by React `cache()`
+ * (so `generateMetadata` and the page share one query). Pages render at build
+ * or on first request after a revalidation, then come from the page cache;
+ * steady-state requests never reach these functions.
+ */
+import { cache } from "react";
+import { getDb } from "./db";
+import * as q from "./queries";
+
+/** One published project with media, plus its three related projects. */
+export const getProject = cache(async (slug: string) => q.queryProject(await getDb(), slug));
+
+/** Cards for every published project (`/work`). */
+export const listProjects = cache(async () => q.queryProjectCards(await getDb()));
+
+/** One category's page data, or null when it has no published projects. */
+export const getCategory = cache(async (slug: string) => q.queryCategory(await getDb(), slug));
+
+/** Categories with published work, each with a cover and project count (`/portfolios`). */
+export const listCategories = cache(async () => q.queryCategories(await getDb()));
+
+/** Featured projects in home order, each with a cover. */
+export const getHomeSlides = cache(async () => q.queryHomeSlides(await getDb()));
+
+export const getSettings = cache(async () => q.querySettings(await getDb()));
+
+export const getSearchIndex = cache(async () => q.querySearchIndex(await getDb()));
+
+/** Build-time params for the dynamic segments. */
+export const listProjectSlugs = cache(async () => q.queryProjectSlugs(await getDb()));
+export const listCategorySlugs = cache(async () => q.queryCategorySlugs(await getDb()));

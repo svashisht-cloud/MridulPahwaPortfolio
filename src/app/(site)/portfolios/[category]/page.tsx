@@ -1,0 +1,35 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { ProjectGrid } from "@/components/ProjectGrid";
+import { getCategory, listCategorySlugs } from "@/lib/data";
+
+// Prerendered for every category with published work. A category that gains
+// its first project later renders on its first request, then is cached.
+// Anything without published work 404s (and the 404 is cached too).
+export const dynamicParams = true;
+
+export async function generateStaticParams() {
+	return (await listCategorySlugs()).map((category) => ({ category }));
+}
+
+type Props = { params: Promise<{ category: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+	const data = await getCategory((await params).category);
+	return data ? { title: `${data.category.name} portfolio` } : {};
+}
+
+export default async function CategoryPage({ params }: Props) {
+	const data = await getCategory((await params).category);
+	if (!data) notFound();
+	return (
+		<div className="page-column">
+			<p className="page-kicker">
+				<Link href="/portfolios">Portfolios</Link>
+			</p>
+			<h1 className="page-title">{data.category.name}</h1>
+			<ProjectGrid projects={data.projects} />
+		</div>
+	);
+}

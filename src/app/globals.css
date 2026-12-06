@@ -811,3 +811,23 @@ body {
 		animation: none !important;
 	}
 }
+
+/* ---------- 404 ---------- */
+.not-found {
+	min-height: 50vh;
+	display: grid;
+	place-content: center;
+	gap: 12px;
+	text-align: center;
+	padding: 80px 20px;
+}
+.not-found h1 {
+	font-size: 28px;
+	font-weight: 500;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+.not-found a {
+	text-decoration: underline;
+	text-underline-offset: 4px;
+}

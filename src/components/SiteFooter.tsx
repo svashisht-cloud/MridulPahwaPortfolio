@@ -1,4 +1,5 @@
-import { CONTACT, SITE_NAME, SOCIALS, whatsappUrl } from "@/lib/site-config";
+import { SITE_NAME, whatsappUrl } from "@/lib/site-config";
+import type { Settings } from "@/lib/types";
 
 const FOOTER_HEADLINE = "Let's create together.";
 const headSplit = FOOTER_HEADLINE.lastIndexOf(" ") + 1;
@@ -9,17 +10,24 @@ const headLast = FOOTER_HEADLINE.slice(headSplit);
  * Sitewide footer: a booking call-to-action headline (opens Calendly), a bottom
  * row of links, and the name set edge-to-edge as a cropped signature.
  */
-export function SiteFooter() {
+export function SiteFooter({ settings }: { settings: Settings }) {
+	const wa = whatsappUrl(settings.whatsapp);
 	const links = [
-		{ label: "Email", href: `mailto:${CONTACT.email}`, external: false },
-		{ label: "WhatsApp", href: whatsappUrl(), external: true },
-		...SOCIALS.map((s) => ({ ...s, external: true })),
+		...(settings.contactEmail ? [{ label: "Email", href: `mailto:${settings.contactEmail}`, external: false }] : []),
+		...(wa ? [{ label: "WhatsApp", href: wa, external: true }] : []),
+		...settings.socials.map((s) => ({ label: s.label, href: s.url, external: true })),
 	];
+	const ctaHref = settings.calendlyUrl || "/contact";
+	const ctaExternal = Boolean(settings.calendlyUrl);
 
 	return (
 		<footer className="site-footer">
 			<div className="site-footer__inner">
-				<a className="site-footer__cta" href={CONTACT.calendlyUrl} target="_blank" rel="noopener noreferrer">
+				<a
+					className="site-footer__cta"
+					href={ctaHref}
+					{...(ctaExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+				>
 					<span className="site-footer__eyebrow">Book a 20-min call</span>
 					<span className="site-footer__headline">
 						{headStart}

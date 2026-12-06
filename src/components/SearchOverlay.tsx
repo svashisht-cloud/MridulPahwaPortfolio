@@ -2,16 +2,42 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { SearchEntry } from "@/lib/projects";
 import { searchProjects } from "@/lib/search";
+import type { SearchEntry } from "@/lib/types";
 import { useSmoothScroll } from "./SmoothScroll";
 
-/** Full-screen project search. Runs entirely in the browser on a tiny static index. */
-export function SearchOverlay({ open, onClose, index }: { open: boolean; onClose: () => void; index: SearchEntry[] }) {
+/** The index is a cached static route; fetched once per page load, on first open. */
+let indexPromise: Promise<SearchEntry[]> | null = null;
+function loadIndex(): Promise<SearchEntry[]> {
+	indexPromise ??= fetch("/search-index.json")
+		.then((r) => (r.ok ? (r.json() as Promise<SearchEntry[]>) : Promise.reject(new Error(String(r.status)))))
+		.catch((e) => {
+			indexPromise = null; // allow a retry on the next open
+			throw e;
+		});
+	return indexPromise;
+}
+
+/** Full-screen project search. Runs entirely in the browser on a tiny cached index. */
+export function SearchOverlay({ open, onClose }: { open: boolean; onClose: () => void }) {
 	const [query, setQuery] = useState("");
+	const [index, setIndex] = useState<SearchEntry[] | null>(null);
+	const [failed, setFailed] = useState(false);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const { stop, start } = useSmoothScroll();
-	const results = useMemo(() => searchProjects(index, query), [index, query]);
+	const results = useMemo(() => searchProjects(index ?? [], query), [index, query]);
+
+	useEffect(() => {
+		if (!open || index) return;
+		let live = true;
+		loadIndex().then(
+			(entries) => live && (setIndex(entries), setFailed(false)),
+			() => live && setFailed(true),
+		);
+		return () => {
+			live = false;
+		};
+	}, [open, index]);
 
 	useEffect(() => {
 		if (!open) return;
@@ -55,7 +81,9 @@ export function SearchOverlay({ open, onClose, index }: { open: boolean; onClose
 							</Link>
 						</li>
 					))}
-					{query.trim() && results.length === 0 && <li className="search-overlay__empty">No projects match “{query.trim()}”.</li>}
+					{query.trim() && failed && <li className="search-overlay__empty">Search is unavailable right now.</li>}
+					{query.trim() && !failed && !index && <li className="search-overlay__empty">Loading…</li>}
+					{query.trim() && index && results.length === 0 && <li className="search-overlay__empty">No projects match “{query.trim()}”.</li>}
 				</ul>
 			</div>
 		</div>

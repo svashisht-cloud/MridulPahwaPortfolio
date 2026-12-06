@@ -9,7 +9,8 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "mridul-portfolio",
-	"main": ".open-next/worker.js",
+	// worker.ts wraps .open-next/worker.js (adds the optional D1 query log).
+	"main": "worker.ts",
 	"compatibility_date": "2026-12-01",
 	"compatibility_flags": [
 		"global_fetch_strictly_public"
@@ -32,6 +33,46 @@
 		}
 	],
 	/**
+	 * D1 (created 2026-12-06). `--local` commands and `npm run preview` use the
+	 * local copy in .wrangler/state; add `--remote` to touch the real databases.
+	 *   DB                 app data (migrations/)
+	 *   NEXT_TAG_CACHE_D1  OpenNext tag cache for revalidatePath (table made by populateCache)
+	 */
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "mridul-portfolio",
+			"database_id": "8d77db35-85a8-4cdf-b310-69c53b6e026a",
+			"migrations_dir": "migrations"
+		},
+		{
+			"binding": "NEXT_TAG_CACHE_D1",
+			"database_name": "mridul-portfolio-tags",
+			"database_id": "97b7683a-7c65-40e2-872f-85f66cb7b890"
+		}
+	],
+	/**
+	 * R2 buckets:
+	 *   NEXT_INC_CACHE_R2_BUCKET  OpenNext page cache (private, disposable)
+	 *   MEDIA_BUCKET              web copies of photos, keyed <1200|2560>/<r2_key>; served at
+	 *                             /media/* now, public on media.<domain> after launch
+	 *   ORIGINALS_BUCKET          full-resolution originals, keyed <r2_key>; private forever
+	 */
+	"r2_buckets": [
+		{
+			"binding": "NEXT_INC_CACHE_R2_BUCKET",
+			"bucket_name": "mridul-portfolio-cache"
+		},
+		{
+			"binding": "MEDIA_BUCKET",
+			"bucket_name": "mridul-portfolio-media"
+		},
+		{
+			"binding": "ORIGINALS_BUCKET",
+			"bucket_name": "mridul-portfolio-originals"
+		}
+	],
+	/**
 	 * Contact form -> email via Cloudflare Email Routing. The destination must be a
 	 * verified Email Routing address and the sender must be on the site's zone.
 	 * PLACEHOLDER addresses: replace before deploy.
@@ -43,7 +84,38 @@
 	],
 	"vars": {
 		"CONTACT_TO_EMAIL": "mridul@example.com",
-		"CONTACT_FROM_EMAIL": "contact@example.com"
+		"CONTACT_FROM_EMAIL": "contact@example.com",
+		/**
+		 * Cloudflare Access (admin login). From Zero Trust > Access > Applications:
+		 * the team domain (<team>.cloudflareaccess.com) and the application's AUD tag.
+		 * Empty = every admin request is refused (except the localhost dev bypass).
+		 */
+		"ACCESS_TEAM_DOMAIN": "broad-sound-96ad.cloudflareaccess.com",
+		"ACCESS_AUD": "af175b1fde34a5ab93f3116592e2023ab5d6a8452029fdeb21888bbbdf3f579a"
+	},
+	/**
+	 * Used ONLY by the deploy build (`npm run deploy` sets NEXT_DEV_WRANGLER_ENV=build),
+	 * so `next build` prerenders pages from the REMOTE database instead of local
+	 * .wrangler/state. Never deploy with `--env build`. Keep database_id in step
+	 * with the top-level DB binding.
+	 */
+	"env": {
+		"build": {
+			"d1_databases": [
+				{
+					"binding": "DB",
+					"database_name": "mridul-portfolio",
+					"database_id": "8d77db35-85a8-4cdf-b310-69c53b6e026a",
+					"remote": true
+				},
+				{
+					// Not read during the build; declared only because environments don't inherit bindings.
+					"binding": "NEXT_TAG_CACHE_D1",
+					"database_name": "mridul-portfolio-tags",
+					"database_id": "97b7683a-7c65-40e2-872f-85f66cb7b890"
+				}
+			]
+		}
 	},
 	"observability": {
 		"enabled": true

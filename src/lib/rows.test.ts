@@ -12,6 +12,7 @@ const img = (width: number, height: number): ImageMedia => ({
 	height,
 	blurData: null,
 	alt: null,
+	layout: "auto",
 	sortOrder: n,
 	createdAt: "",
 });
@@ -57,6 +58,15 @@ describe("groupMediaRows", () => {
 
 	it("neighbours only when maxLookahead is 1", () => {
 		expect(shape(groupMediaRows([P(), L(), P()], { ...ON, maxLookahead: 1 }))).toEqual(["P", "L", "P"]);
+	});
+
+	it("never pairs a photo set to full width, and pairs around it", () => {
+		const full = { ...P(), layout: "full" as const };
+		const media: Media[] = [P(), full, P()];
+		const rows = groupMediaRows(media, ON);
+		expect(shape(rows)).toEqual(["PP", "P"]);
+		expect(flat(rows)).toEqual([media[0].id, media[2].id, full.id]);
+		expect(shape(groupMediaRows([full, { ...P(), layout: "full" as const }], ON))).toEqual(["P", "P"]);
 	});
 
 	it("can be switched off", () => {

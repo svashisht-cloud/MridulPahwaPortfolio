@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { SearchEntry } from "./projects";
+import type { SearchEntry } from "./types";
 import { searchProjects } from "./search";
 
 const INDEX: SearchEntry[] = [

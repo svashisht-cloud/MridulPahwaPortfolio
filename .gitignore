@@ -52,4 +52,7 @@ next-env.d.ts
 !.dev.vars.example
 
 # Generated sample images (regenerate with scripts/prepare-samples.sh)
-/public/sample/
+/sample-media/
+
+# generated seed SQL (npm run db:seed:local)
+/db/
