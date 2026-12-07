@@ -8,15 +8,18 @@ import {
 	adminCreateProject,
 	adminDeleteMedia,
 	adminDeleteProject,
+	adminGetHero,
 	adminGetProject,
 	adminListProjects,
+	adminSetHero,
 	adminPublishState,
 	adminReorderMedia,
 	adminReorderProjects,
 	adminUpdateMedia,
 	adminUpdateProject,
 } from "./admin";
-import { queryHomeSlides, queryProject, queryProjectCards } from "./queries";
+import { SAMPLE_HERO } from "../sample-data";
+import { queryHome, queryHomeSlides, queryProject, queryProjectCards } from "./queries";
 import { createTestDb, type TestDb } from "./sqlite-test-db";
 
 const UUID = "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -146,5 +149,29 @@ describe("adminPublishState", () => {
 	it("is unpublished for drafts and null for unknown ids", async () => {
 		expect((await adminPublishState(db, "sample-archive-draft"))?.published).toBe(false);
 		expect(await adminPublishState(db, "nope")).toBeNull();
+	});
+});
+
+describe("hero photos", () => {
+	it("reads, replaces and clears the hero, which the home page then uses", async () => {
+		expect(await adminGetHero(db)).toEqual(SAMPLE_HERO);
+		const next = [SAMPLE_HERO[2], SAMPLE_HERO[0]];
+		await adminSetHero(db, next);
+		expect(await adminGetHero(db)).toEqual(next);
+		expect((await queryHome(db)).hero.map((h) => h.image.id)).toEqual(next);
+		await adminSetHero(db, []);
+		expect(await adminGetHero(db)).toEqual([]);
+		expect((await queryHome(db)).hero).toHaveLength(3); // automatic again
+	});
+
+	it("rejects unknown photos, videos and more than three", async () => {
+		await expect(adminSetHero(db, ["nope"])).rejects.toBeInstanceOf(ValidationError);
+		await expect(adminSetHero(db, ["sample-late-summer-light-yt"])).rejects.toBeInstanceOf(ValidationError);
+		await expect(adminSetHero(db, [...SAMPLE_HERO, "sample-city-in-may-m1"])).rejects.toBeInstanceOf(ValidationError);
+	});
+
+	it("drops a deleted photo from the list", async () => {
+		await adminDeleteMedia(db, SAMPLE_HERO[1]);
+		expect(await adminGetHero(db)).toEqual([SAMPLE_HERO[0], SAMPLE_HERO[2]]);
 	});
 });

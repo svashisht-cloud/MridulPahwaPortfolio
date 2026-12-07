@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { SAMPLE_PROJECTS, SAMPLE_SETTINGS } from "../sample-data";
+import { SAMPLE_HERO, SAMPLE_PROJECTS, SAMPLE_SETTINGS } from "../sample-data";
 import {
 	queryCategories,
 	queryCategory,
+	queryChrome,
+	queryHome,
 	queryHomeSlides,
 	queryProject,
 	queryProjectCards,
@@ -114,6 +116,48 @@ describe("cards, home and categories", () => {
 		expect(db.trips).toBe(1);
 		expect(res!.category.name).toBe("Editorial");
 		expect(res!.projects.map((p) => p.slug)).toEqual(["late-summer-light", "winter-notes"]);
+	});
+});
+
+describe("site frame and home hero", () => {
+	it("chrome: settings plus categories with published work, in one round trip", async () => {
+		db.trips = 0;
+		const { settings, menuCategories } = await queryChrome(db);
+		expect(db.trips).toBe(1);
+		expect(settings).toEqual(SAMPLE_SETTINGS);
+		expect(menuCategories).toEqual([
+			{ slug: "editorial", name: "Editorial" },
+			{ slug: "portrait", name: "Portrait" },
+			{ slug: "commercial", name: "Commercial" },
+			{ slug: "wedding", name: "Wedding" },
+		]);
+		db.sqlite.exec("UPDATE projects SET status = 'draft' WHERE category_id = 'cat-wedding'");
+		expect((await queryChrome(db)).menuCategories.map((c) => c.slug)).not.toContain("wedding");
+	});
+
+	it("hero: the chosen photos, in order, in one round trip", async () => {
+		db.trips = 0;
+		const { hero } = await queryHome(db);
+		expect(db.trips).toBe(1);
+		expect(hero.map((h) => h.image.id)).toEqual(SAMPLE_HERO);
+		expect(hero[0].project.slug).toBe("the-gathering");
+	});
+
+	it("hero: skips chosen photos in unpublished projects", async () => {
+		db.sqlite.exec("UPDATE projects SET status = 'draft' WHERE slug = 'the-gathering'");
+		expect((await queryHome(db)).hero.map((h) => h.image.id)).toEqual(SAMPLE_HERO.slice(1));
+	});
+
+	it("hero, automatic (nothing chosen): leading featured projects, first portrait, third in the middle", async () => {
+		db.sqlite.exec("DELETE FROM settings WHERE key = 'hero'");
+		const { slides, hero } = await queryHome(db);
+		const [a, b, c] = slides.slice(0, 3).map((s) => s.slug);
+		expect(hero.map((h) => h.project.slug)).toEqual([a, c, b]);
+		for (const h of hero) {
+			const p = published.find((x) => x.slug === h.project.slug)!;
+			const portrait = p.media.find((m) => m.kind === "image" && m.width / m.height <= 0.9);
+			expect(h.image.id).toBe(portrait?.id ?? p.coverMediaId);
+		}
 	});
 });
 

@@ -24,6 +24,20 @@ export function pathsForProject(
 	return [...new Set(paths)];
 }
 
+/**
+ * Whether a change to one project can change the site menu's category list
+ * (categories with published work), which is on every page. True when the
+ * project's published category differs before and after: publish, unpublish,
+ * delete, or a category change while published. Conservative by design.
+ */
+export function menuMayChange(
+	before: { published: boolean; category: { slug: string } | null } | null,
+	after: { published: boolean; category: { slug: string } | null } | null,
+): boolean {
+	const cat = (s: typeof before) => (s?.published ? (s.category?.slug ?? null) : null);
+	return cat(before) !== cat(after);
+}
+
 /** Valid paths: start with one "/", at most 1024 chars, no query or fragment. */
 export function isRevalidatablePath(p: unknown): p is string {
 	return typeof p === "string" && /^\/(?!\/)[^?#\s]*$/.test(p) && p.length <= 1024;

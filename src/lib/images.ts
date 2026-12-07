@@ -16,6 +16,9 @@ export const PAIR_SIZES = "(min-width: 1140px) 555px, (min-width: 600px) 50vw, 1
 /** Full-bleed images (home slides, footer banner). */
 export const FULL_BLEED_SIZES = "100vw";
 
+/** Home hero: up to three side-by-side panels from 768px, one full-width panel below. */
+export const HERO_SIZES = "(min-width: 768px) 34vw, 100vw";
+
 /** Two-up cover grid (projects, portfolios): half the column from 768px. */
 export const GRID_SIZES = "(min-width: 1140px) 555px, (min-width: 768px) 50vw, 100vw";
 

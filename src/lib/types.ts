@@ -89,6 +89,15 @@ export interface ProjectCard {
 	cover: ImageMedia | null;
 }
 
+/** A category in the site menu (only those with published work). */
+export type MenuCategory = Pick<Category, "slug" | "name">;
+
+/** One hero panel on the home page: a photo and the project it links to. */
+export interface HeroPanel {
+	project: Pick<ProjectCard, "slug" | "title">;
+	image: ImageMedia;
+}
+
 /** A category with the published projects in it (for /portfolios). */
 export interface CategoryWithProjects extends Category {
 	cover: ImageMedia | null;

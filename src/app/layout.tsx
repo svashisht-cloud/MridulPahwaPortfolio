@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Raleway } from "next/font/google";
+import { Archivo, JetBrains_Mono, Raleway } from "next/font/google";
 import { SITE_NAME } from "@/lib/site-config";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -9,6 +9,20 @@ const raleway = Raleway({
 	variable: "--font-raleway",
 	subsets: ["latin"],
 	weight: ["300", "400", "500", "700"],
+});
+
+// Mono accents: the home marquee, the menu's category links and the header tagline.
+const mono = JetBrains_Mono({
+	variable: "--font-mono",
+	subsets: ["latin"],
+	weight: ["500", "700"],
+});
+
+// Display: the name in the header, set extra wide (wdth 125) and heavy.
+const display = Archivo({
+	variable: "--font-display",
+	subsets: ["latin"],
+	axes: ["wdth"],
 });
 
 export const metadata: Metadata = {
@@ -30,7 +44,7 @@ export default function RootLayout({
 				<script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
 			</head>
-			<body className={`${raleway.variable} antialiased`}>{children}</body>
+			<body className={`${raleway.variable} ${mono.variable} ${display.variable} antialiased`}>{children}</body>
 		</html>
 	);
 }

@@ -200,3 +200,16 @@ export const SAMPLE_SETTINGS: Settings = {
 		],
 	},
 };
+
+/**
+ * Home hero for the samples, left to right: dark photos, so the white headline
+ * reads. The bride in gold, the concert (middle), the woman at the bar.
+ */
+export const SAMPLE_HERO: string[] = (["img-8813", "img-1739", "img-2065"] as const).map((key) => {
+	const file = manifest[key].file;
+	const m = SAMPLE_PROJECTS.flatMap((p) => (p.status === "published" ? p.media : [])).find(
+		(x) => x.kind === "image" && x.r2Key.endsWith(`/${file}`),
+	);
+	if (!m) throw new Error(`Sample hero photo ${key} is not in a published sample project`);
+	return m.id;
+});

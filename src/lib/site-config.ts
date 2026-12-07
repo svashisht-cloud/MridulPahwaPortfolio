@@ -7,17 +7,23 @@ import type { Settings } from "./types";
 
 export const SITE_NAME = "Mridul Pahwa";
 
-/** Left and right halves of the split header nav (name sits in the middle). */
-export const NAV_LEFT = [
+/** Under the name in the header. */
+export const SITE_TAGLINE = "Event & Wedding Photographer";
+
+/** Site menu, in order. The menu lists the portfolio categories under "/portfolios". */
+export const NAV = [
 	{ href: "/", label: "Home" },
 	{ href: "/portfolios", label: "Portfolios" },
 	{ href: "/work", label: "Projects" },
-] as const;
-
-export const NAV_RIGHT = [
 	{ href: "/about", label: "About" },
 	{ href: "/contact", label: "Contact" },
-] as const; // + the Search button
+] as const;
+
+/** Home hero headline, one entry per line; the first line is in the accent colour. Placeholder copy. */
+export const HERO_HEADLINE = ["Moments worth", "remembering."] as const;
+
+/** The moving band under the home hero: the kinds of work Mridul does. Placeholder list. */
+export const SERVICES = ["Weddings", "Events", "Pre-wedding", "Portraits", "Couples", "Films"] as const;
 
 /** wa.me link for the WhatsApp setting, or null when no number is set. */
 export function whatsappUrl(whatsapp: Settings["whatsapp"], message: string = whatsapp.message): string | null {

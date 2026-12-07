@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { imageUrl } from "@/lib/images";
 import type { Media } from "@/lib/types";
 import { api } from "./api";
@@ -16,10 +16,42 @@ interface Props {
 	onError: (message: string) => void;
 }
 
-/** The project's photos and videos: drag (or arrow buttons) to reorder, cover, alt text, full width, delete. */
+const HERO_SLOTS = ["left", "middle", "right"];
+
+/**
+ * The project's photos and videos: drag (or arrow buttons) to reorder, cover,
+ * home hero, alt text, full width, delete.
+ */
 export function MediaGrid({ projectId, media, coverId, onChange, onSetCover, onError }: Props) {
 	const [deleting, setDeleting] = useState<Media | null>(null);
 	const [busy, setBusy] = useState(false);
+	// The home hero spans projects, so it's loaded on its own.
+	const [hero, setHero] = useState<{ ids: string[]; max: number } | null>(null);
+
+	useEffect(() => {
+		api<{ ids: string[]; max: number }>("/hero")
+			.then(setHero)
+			.catch(() => setHero(null));
+	}, []);
+
+	const toggleHero = async (id: string) => {
+		if (!hero) return;
+		const on = hero.ids.includes(id);
+		if (!on && hero.ids.length >= hero.max) {
+			onError(`The home hero shows ${hero.max} photos. Remove one first (from this or another project).`);
+			return;
+		}
+		const ids = on ? hero.ids.filter((x) => x !== id) : [...hero.ids, id];
+		const previous = hero;
+		setHero({ ...hero, ids });
+		try {
+			const res = await api<{ ids: string[] }>("/hero", { method: "PUT", body: { ids } });
+			setHero({ ...hero, ids: res.ids });
+		} catch (err) {
+			setHero(previous);
+			onError(err instanceof Error ? err.message : "Couldn't update the home hero.");
+		}
+	};
 	const firstImageId = media.find((m) => m.kind === "image")?.id ?? null;
 	const effectiveCover = coverId && media.some((m) => m.id === coverId) ? coverId : firstImageId;
 
@@ -80,6 +112,9 @@ export function MediaGrid({ projectId, media, coverId, onChange, onSetCover, onE
 							)}
 							{m.id === effectiveCover && <span className="admin-badge admin-badge-cover">Cover</span>}
 							{m.kind === "youtube" && <span className="admin-badge">Video</span>}
+							{hero?.ids.includes(m.id) && (
+								<span className="admin-badge admin-badge-hero">Home hero · {HERO_SLOTS[hero.ids.indexOf(m.id)] ?? ""}</span>
+							)}
 						</div>
 						<div className="admin-media-controls">
 							<div className="admin-row">
@@ -119,6 +154,12 @@ export function MediaGrid({ projectId, media, coverId, onChange, onSetCover, onE
 											}}
 										/>
 									</label>
+									{hero && (
+										<label className="admin-check">
+											<input type="checkbox" checked={hero.ids.includes(m.id)} onChange={() => void toggleHero(m.id)} />
+											Use in home hero (dark photos work best)
+										</label>
+									)}
 									<label className="admin-check">
 										<input
 											type="checkbox"

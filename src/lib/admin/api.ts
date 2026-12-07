@@ -6,7 +6,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { IMAGE_WIDTHS, variantKey } from "../images";
 import { ConflictError, ValidationError, type PublishState } from "../data/admin";
 import type { Db } from "../data/queries";
-import { pathsForProject, revalidateContent } from "../revalidate";
+import { menuMayChange, pathsForProject, revalidateContent } from "../revalidate";
 import { configFromEnv, unauthorized, verifyAdmin } from "./auth";
 import { ID_RE } from "./validate";
 
@@ -73,6 +73,8 @@ export async function deletePhotoObjects(env: CloudflareEnv, keys: string[]): Pr
  * before and after the change, if it was or is published. Drafts touch nothing.
  */
 export function publishChange(before: PublishState | null, after: PublishState | null): string[] {
+	// The menu lists categories with published work and is on every page.
+	if (menuMayChange(before, after)) return publishEverything();
 	const states = [before, after].filter((s): s is PublishState => !!s?.published);
 	if (states.length === 0) return [];
 	return revalidateContent(states.flatMap((s) => pathsForProject(s, s.relatedTo)));

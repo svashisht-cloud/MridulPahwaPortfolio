@@ -22,10 +22,13 @@ export const getCategory = cache(async (slug: string) => q.queryCategory(await g
 /** Categories with published work, each with a cover and project count (`/portfolios`). */
 export const listCategories = cache(async () => q.queryCategories(await getDb()));
 
-/** Featured projects in home order, each with a cover. */
-export const getHomeSlides = cache(async () => q.queryHomeSlides(await getDb()));
+/** Home: featured projects in home order (each with a cover) and the hero panels. */
+export const getHome = cache(async () => q.queryHome(await getDb()));
 
-export const getSettings = cache(async () => q.querySettings(await getDb()));
+/** Settings and menu categories for the site frame. One round trip, shared with getSettings(). */
+export const getChrome = cache(async () => q.queryChrome(await getDb()));
+
+export const getSettings = cache(async () => (await getChrome()).settings);
 
 export const getSearchIndex = cache(async () => q.querySearchIndex(await getDb()));
 

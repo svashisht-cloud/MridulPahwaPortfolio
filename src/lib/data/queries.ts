@@ -4,7 +4,17 @@
  * one round trip: several statements go through one `db.batch()`.
  * Only published projects are ever returned.
  */
-import type { CategoryWithProjects, ImageMedia, ProjectCard, ProjectWithMedia, SearchEntry, Settings } from "../types";
+import { PORTRAIT_MAX_RATIO } from "../layout-config";
+import type {
+	CategoryWithProjects,
+	HeroPanel,
+	ImageMedia,
+	MenuCategory,
+	ProjectCard,
+	ProjectWithMedia,
+	SearchEntry,
+	Settings,
+} from "../types";
 import {
 	parseSettings,
 	rowToCategory,
@@ -60,14 +70,64 @@ export async function queryProjectCards(db: Db): Promise<ProjectCard[]> {
 }
 
 /** Home slides: featured, published projects in home order, only those with a cover photo. */
+const HOME_ORDER = "p.home_order IS NULL, p.home_order, p.sort_order, p.id";
+
+/** How many photos the home hero shows side by side. */
+export const HERO_PANELS = 3;
+
+/**
+ * Home page data in one round trip: the featured slides (home order, each with
+ * a cover) and the hero panels, in display order (left to right).
+ *
+ * Hero: the photos chosen in the admin (the `hero` setting), if any of them
+ * are in published projects. Otherwise automatic: the first portrait of each of
+ * the first featured projects (portraits suit tall panels), else its cover,
+ * with the third in the middle.
+ */
+export async function queryHome(db: Db): Promise<{ slides: ProjectCard[]; hero: HeroPanel[] }> {
+	const [slideRes, portraitRes, chosenRes] = await db.batch([
+		db.prepare(`${CARD_SELECT} WHERE ${PUBLISHED} AND p.featured = 1 ORDER BY ${HOME_ORDER}`),
+		db
+			.prepare(
+				`SELECT m.* FROM media m JOIN projects p ON p.id = m.project_id
+				 WHERE ${PUBLISHED} AND p.featured = 1 AND m.kind = 'image'
+				   AND m.width > 0 AND m.height > 0 AND CAST(m.width AS REAL) / m.height <= ?1
+				 ORDER BY ${HOME_ORDER}, m.sort_order, m.id`,
+			)
+			.bind(PORTRAIT_MAX_RATIO),
+		db.prepare(
+			`SELECT m.*, p.slug AS p_slug, p.title AS p_title FROM media m
+			 JOIN projects p ON p.id = m.project_id
+			 JOIN json_each(COALESCE((SELECT value FROM settings WHERE key = 'hero'), '[]')) j ON j.value = m.id
+			 WHERE ${PUBLISHED} AND m.kind = 'image'
+			 ORDER BY j.key LIMIT ${HERO_PANELS}`,
+		),
+	]);
+	const slides = (slideRes.results as ProjectCardRow[]).map(rowToProjectCard).filter((c) => c.cover);
+
+	const chosen: HeroPanel[] = [];
+	for (const r of chosenRes.results as (MediaRow & { p_slug: string; p_title: string })[]) {
+		const m = rowToMedia(r);
+		if (m?.kind === "image") chosen.push({ project: { slug: r.p_slug, title: r.p_title }, image: m });
+	}
+	if (chosen.length > 0) return { slides, hero: chosen };
+
+	const firstPortrait = new Map<string, ImageMedia>();
+	for (const r of portraitRes.results as MediaRow[]) {
+		const m = rowToMedia(r);
+		if (m?.kind === "image" && !firstPortrait.has(m.projectId)) firstPortrait.set(m.projectId, m);
+	}
+	const auto = slides.slice(0, HERO_PANELS).map((s) => ({
+		project: { slug: s.slug, title: s.title },
+		image: firstPortrait.get(s.id) ?? s.cover!,
+	}));
+	// Three: put the third in the middle (behind the headline).
+	return { slides, hero: auto.length === 3 ? [auto[0], auto[2], auto[1]] : auto };
+}
+
+/** Featured slides only (see queryHome). */
 export async function queryHomeSlides(db: Db): Promise<ProjectCard[]> {
-	const { results } = await db
-		.prepare(
-			`${CARD_SELECT} WHERE ${PUBLISHED} AND p.featured = 1
-			 ORDER BY p.home_order IS NULL, p.home_order, p.sort_order, p.id`,
-		)
-		.all<ProjectCardRow>();
-	return results.map(rowToProjectCard).filter((c) => c.cover);
+	return (await queryHome(db)).slides;
 }
 
 /** One published project with its media and the list it picks related projects from. One round trip. */
@@ -162,5 +222,24 @@ export async function querySearchIndex(db: Db): Promise<SearchEntry[]> {
 export async function querySettings(db: Db): Promise<Settings> {
 	const { results } = await db.prepare(`SELECT key, value FROM settings`).all<SettingRow>();
 	return parseSettings(results);
+}
+
+/**
+ * Everything the site frame (header, menu, footer) needs, in one round trip:
+ * settings and the menu's categories (those with published work, in order).
+ */
+export async function queryChrome(db: Db): Promise<{ settings: Settings; menuCategories: MenuCategory[] }> {
+	const [settingRes, catRes] = await db.batch([
+		db.prepare(`SELECT key, value FROM settings`),
+		db.prepare(
+			`SELECT c.slug, c.name FROM categories c
+			 WHERE EXISTS (SELECT 1 FROM projects p WHERE p.category_id = c.id AND ${PUBLISHED})
+			 ORDER BY c.sort_order, c.id`,
+		),
+	]);
+	return {
+		settings: parseSettings(settingRes.results as SettingRow[]),
+		menuCategories: (catRes.results as MenuCategory[]).map((c) => ({ slug: c.slug, name: c.name })),
+	};
 }
 

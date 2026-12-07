@@ -318,3 +318,37 @@ export async function adminPublishState(db: Db, id: string): Promise<PublishStat
 		relatedTo: relatedTo.map((p) => ({ slug: p.slug })),
 	};
 }
+
+/** The home hero holds at most this many photos (left, middle, right). */
+export const HERO_MAX = 3;
+
+/** The hero photo ids, in display order (the `hero` setting). Ids of deleted photos are dropped. */
+export async function adminGetHero(db: Db): Promise<string[]> {
+	const [settingRes, mediaRes] = await db.batch([
+		db.prepare(`SELECT value FROM settings WHERE key = 'hero'`),
+		db.prepare(
+			`SELECT m.id FROM media m
+			 JOIN json_each(COALESCE((SELECT value FROM settings WHERE key = 'hero'), '[]')) j ON j.value = m.id
+			 WHERE m.kind = 'image' ORDER BY j.key`,
+		),
+	]);
+	if ((settingRes.results as unknown[]).length === 0) return [];
+	return (mediaRes.results as { id: string }[]).map((r) => r.id);
+}
+
+/** Replaces the hero photos. Each id must be a stored photo. */
+export async function adminSetHero(db: Db, ids: string[]): Promise<string[]> {
+	if (ids.length > HERO_MAX) throw new ValidationError({ ids: `The hero holds ${HERO_MAX} photos.` });
+	if (ids.length > 0) {
+		const { results } = await db
+			.prepare(`SELECT id FROM media WHERE kind = 'image' AND id IN (${ids.map((_, i) => `?${i + 1}`).join(", ")})`)
+			.bind(...ids)
+			.all<{ id: string }>();
+		if (results.length !== ids.length) throw new ValidationError({ ids: "That photo no longer exists." });
+	}
+	await db
+		.prepare(`INSERT INTO settings (key, value) VALUES ('hero', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value`)
+		.bind(JSON.stringify(ids))
+		.all();
+	return ids;
+}
