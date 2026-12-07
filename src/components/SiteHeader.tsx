@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { HEADER_CONDENSE_AT } from "@/lib/scroll-config";
 import { NAV_LEFT, NAV_RIGHT, SITE_NAME } from "@/lib/site-config";
 import { SearchOverlay } from "./SearchOverlay";
+import { ThemeToggle } from "./ThemeToggle";
 import { useSmoothScroll } from "./SmoothScroll";
 import { useScrolledPast } from "./useScrolledPast";
 
@@ -80,6 +81,9 @@ export function SiteHeader() {
 									Search
 								</button>
 							</li>
+							<li>
+								<ThemeToggle />
+							</li>
 						</ul>
 					</nav>
 
@@ -103,6 +107,9 @@ export function SiteHeader() {
 						<button type="button" onClick={openSearch}>
 							Search
 						</button>
+					</li>
+					<li>
+						<ThemeToggle withLabel />
 					</li>
 				</ul>
 			</div>

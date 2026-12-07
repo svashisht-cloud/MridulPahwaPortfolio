@@ -1,9 +1,23 @@
 @import "tailwindcss";
 
+/*
+ * Colour tokens. Light is the default; dark comes from data-theme="dark" on
+ * <html> (set before paint by the script in src/app/layout.tsx), or from the
+ * system setting when that script hasn't run.
+ */
 :root {
-	--background: #ffffff;
-	--foreground: #111111;
-	--muted: #8a8a8a;
+	color-scheme: light;
+	--background: #f4f1ec; /* warm paper */
+	--surface: #ffffff;
+	--foreground: #161514;
+	--soft: #57524c; /* secondary body text */
+	--muted: #86807a;
+	--line: rgb(22 21 20 / 0.12); /* hairlines */
+	--line-strong: rgb(22 21 20 / 0.24); /* form fields */
+	--placeholder: #e7e2da; /* behind loading photos */
+	--accent: #b9853f; /* golden hour, darkened for contrast on paper */
+	--danger: #b42318;
+	--footer-bg: #0b0c0d;
 
 	/* Project page layout: change these, not the components. */
 	--media-gap: 12px; /* uniform space between items, rows and pairs */
@@ -12,10 +26,44 @@
 	--image-max-h: 90vh; /* height cap when CAP_IMAGE_HEIGHT is on */
 }
 
+/* Dark ("darkroom"). Keep both blocks in step. */
+:root[data-theme="dark"] {
+	color-scheme: dark;
+	--background: #0e0d0c;
+	--surface: #171514;
+	--foreground: #ece7df;
+	--soft: #b3aca3;
+	--muted: #8e877f;
+	--line: rgb(236 231 223 / 0.12);
+	--line-strong: rgb(236 231 223 / 0.26);
+	--placeholder: #1d1b19;
+	--accent: #e8b874;
+	--danger: #f97066;
+	--footer-bg: #151311;
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-theme]) {
+		color-scheme: dark;
+		--background: #0e0d0c;
+		--surface: #171514;
+		--foreground: #ece7df;
+		--soft: #b3aca3;
+		--muted: #8e877f;
+		--line: rgb(236 231 223 / 0.12);
+		--line-strong: rgb(236 231 223 / 0.26);
+		--placeholder: #1d1b19;
+		--accent: #e8b874;
+		--danger: #f97066;
+		--footer-bg: #151311;
+	}
+}
+
 @theme inline {
 	--color-background: var(--background);
 	--color-foreground: var(--foreground);
 	--color-muted: var(--muted);
+	--color-line: var(--line);
+	--color-accent: var(--accent);
 	--font-sans: var(--font-raleway);
 }
 
@@ -29,6 +77,15 @@ body {
 	font-family: var(--font-raleway), "Helvetica Neue", Arial, sans-serif;
 	/* Safety net only: layout must not rely on it. */
 	overflow-x: clip;
+	transition: background-color 0.3s ease, color 0.3s ease;
+}
+::selection {
+	background: var(--accent);
+	color: #fff;
+}
+:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 3px;
 }
 
 /* ---------- Header (sitewide) ---------- */
@@ -37,7 +94,7 @@ body {
 	position: sticky;
 	top: 0;
 	z-index: 60;
-	background: #fff;
+	background: var(--background);
 	color: var(--foreground);
 	transition:
 		background-color 0.35s ease,
@@ -52,10 +109,10 @@ body {
 	color: #fff;
 }
 .site-header[data-variant="solid"][data-condensed] {
-	box-shadow: 0 1px 0 rgb(0 0 0 / 0.06);
+	box-shadow: 0 1px 0 var(--line);
 }
 .site-header[data-menu-open] {
-	background: #fff;
+	background: var(--background);
 	color: var(--foreground);
 }
 .site-header__inner {
@@ -114,6 +171,9 @@ body {
 	text-underline-offset: 6px;
 	text-decoration-thickness: 1px;
 }
+.site-header__nav [aria-current="page"] {
+	text-decoration-color: var(--accent);
+}
 .site-header__menu-btn {
 	display: none;
 	justify-self: end;
@@ -162,7 +222,7 @@ body {
 	position: fixed;
 	inset: 0;
 	z-index: 55;
-	background: #fff;
+	background: var(--background);
 	padding: 110px 24px 40px;
 	overflow-y: auto;
 }
@@ -205,8 +265,8 @@ body {
 	left: 12px;
 	top: -100px;
 	z-index: 100;
-	background: #111;
-	color: #fff;
+	background: var(--foreground);
+	color: var(--background);
 	padding: 10px 16px;
 	font-size: 13px;
 }
@@ -236,7 +296,7 @@ body {
 	width: 100%;
 	height: auto;
 	aspect-ratio: var(--ar);
-	background: #f2f2f2;
+	background: var(--placeholder);
 }
 /* Height cap: width derived from the stored ratio, so space is reserved before load. */
 .media-stack[data-cap] .media-image {
@@ -309,6 +369,68 @@ body {
 	opacity: 0.85;
 }
 
+/* ---------- Theme toggle (header, mobile menu) ---------- */
+.theme-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 12px;
+	opacity: 0.92;
+	transition: opacity 0.2s, transform 0.3s ease;
+}
+.theme-toggle:hover {
+	opacity: 1;
+	transform: rotate(-12deg);
+}
+.mobile-menu .theme-toggle:hover {
+	transform: none;
+}
+.theme-toggle__icon {
+	width: 18px;
+	height: 18px;
+	flex: none;
+}
+.mobile-menu .theme-toggle__icon {
+	width: 22px;
+	height: 22px;
+}
+/* Show the icon/label for the theme you'd switch TO. */
+.theme-toggle__icon--sun,
+.theme-toggle__label--light,
+:root[data-theme="dark"] .theme-toggle__icon--moon,
+:root[data-theme="dark"] .theme-toggle__label--dark {
+	display: none;
+}
+:root[data-theme="dark"] .theme-toggle__icon--sun,
+:root[data-theme="dark"] .theme-toggle__label--light {
+	display: inline;
+}
+
+/* ---------- Admin "Edit" pill (owner's devices only) ---------- */
+.admin-pill {
+	position: fixed;
+	left: 20px;
+	bottom: 20px;
+	z-index: 40;
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 11px 16px;
+	border-radius: 999px;
+	background: var(--foreground);
+	color: var(--background);
+	font-size: 11px;
+	font-weight: 500;
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	box-shadow: 0 6px 24px rgb(0 0 0 / 0.18);
+	transition: transform 0.25s ease, background-color 0.25s ease;
+}
+.admin-pill:hover {
+	transform: translateY(-2px);
+	background: var(--accent);
+	color: #111;
+}
+
 /* ---------- Back to top ---------- */
 .back-to-top {
 	position: fixed;
@@ -319,9 +441,9 @@ body {
 	height: 44px;
 	display: grid;
 	place-items: center;
-	background: #fff;
+	background: var(--surface);
 	color: var(--foreground);
-	border: 1px solid #ddd;
+	border: 1px solid var(--line-strong);
 	border-radius: 999px;
 	opacity: 0;
 	pointer-events: none;
@@ -454,7 +576,7 @@ body {
 .cover-card__media {
 	aspect-ratio: 3 / 2;
 	overflow: hidden;
-	background: #f2f2f2;
+	background: var(--placeholder);
 }
 .cover-card__img {
 	width: 100%;
@@ -502,8 +624,8 @@ body {
 	cursor: progress;
 }
 .btn--dark {
-	background: #111;
-	color: #fff;
+	background: var(--foreground);
+	color: var(--background);
 }
 .btn--whatsapp {
 	background: #25d366;
@@ -516,7 +638,7 @@ body {
 	margin: -16px auto 48px;
 	text-align: center;
 	line-height: 1.8;
-	color: #555;
+	color: var(--soft);
 }
 .contact__options {
 	display: grid;
@@ -528,7 +650,8 @@ body {
 	}
 }
 .contact__card {
-	border: 1px solid #e6e6e6;
+	border: 1px solid var(--line);
+	background: var(--surface);
 	padding: 36px 28px;
 	text-align: center;
 	scroll-margin-top: 100px;
@@ -542,7 +665,7 @@ body {
 	margin-bottom: 12px;
 }
 .contact__card p {
-	color: #555;
+	color: var(--soft);
 	line-height: 1.7;
 	margin-bottom: 24px;
 	font-size: 15px;
@@ -595,26 +718,26 @@ body {
 	text-transform: none;
 	padding: 10px 0;
 	border: 0;
-	border-bottom: 1px solid #cfcfcf;
+	border-bottom: 1px solid var(--line-strong);
 	border-radius: 0;
 	background: transparent;
 	outline: none;
 }
 .contact-form textarea {
-	border: 1px solid #cfcfcf;
+	border: 1px solid var(--line-strong);
 	padding: 12px;
 	resize: vertical;
 }
 .contact-form input:focus,
 .contact-form select:focus,
 .contact-form textarea:focus {
-	border-color: #111;
+	border-color: var(--foreground);
 }
 .contact-form [aria-invalid="true"] {
-	border-color: #b42318;
+	border-color: var(--danger);
 }
 .contact-form__err {
-	color: #b42318;
+	color: var(--danger);
 	font-size: 13px;
 	font-weight: 400;
 	letter-spacing: 0;
@@ -642,7 +765,7 @@ body {
 	position: fixed;
 	inset: 0;
 	z-index: 80;
-	background: rgb(255 255 255 / 0.98);
+	background: color-mix(in srgb, var(--background) 98%, transparent);
 	overflow-y: auto;
 	padding: 18vh 20px 40px;
 }
@@ -666,7 +789,7 @@ body {
 	letter-spacing: 0.04em;
 	padding: 8px 0;
 	border: 0;
-	border-bottom: 1px solid #111;
+	border-bottom: 1px solid var(--foreground);
 	background: transparent;
 	outline: none;
 }
@@ -681,7 +804,7 @@ body {
 	align-items: baseline;
 	gap: 16px;
 	padding: 12px 0;
-	border-bottom: 1px solid #eee;
+	border-bottom: 1px solid var(--line);
 }
 .search-overlay__title {
 	font-size: 16px;
@@ -705,11 +828,13 @@ body {
 
 /* ---------- Footer ---------- */
 .site-footer {
-	--footer-bg: #0b0c0d;
+	color-scheme: dark;
 	--footer-accent: #e8b874; /* warm "golden hour" accent */
 	position: relative;
 	z-index: 1; /* above the last sticky home slide */
 	overflow: hidden;
+	/* Separates it from the page when the page is dark too. */
+	box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
 	color: rgb(255 255 255 / 0.92);
 	background:
 		radial-gradient(ellipse 60% 55% at 50% 100%, rgb(232 184 116 / 0.16), transparent 70%),
@@ -773,6 +898,15 @@ body {
 	text-transform: uppercase;
 	color: rgb(255 255 255 / 0.55);
 }
+.site-footer__copy {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 28px;
+}
+.site-footer__bar a.site-footer__studio {
+	color: rgb(255 255 255 / 0.55);
+	text-decoration-color: transparent;
+}
 .site-footer__bar ul {
 	display: flex;
 	flex-wrap: wrap;
@@ -801,6 +935,12 @@ body {
 	display: block;
 	width: 100%;
 	height: auto;
+}
+
+/* Theme switch crossfade (document.startViewTransition in src/lib/theme.ts). */
+::view-transition-old(root),
+::view-transition-new(root) {
+	animation-duration: 0.35s;
 }
 
 @media (prefers-reduced-motion: reduce) {

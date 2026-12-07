@@ -56,3 +56,6 @@ Append-only. One line per decision: `YYYY-MM-DD — decision — why`.
 - 2026-12-06 — Public pages moved into a `(site)` route group with a `SiteChrome` component — the admin needs a layout without the site header, footer and smooth scroll; URLs are unchanged.
 - 2026-12-06 — Removed the temporary `/api/revalidate` route — admin writes now revalidate directly via `publishChange()`.
 - 2026-12-06 — Access team domain and AUD live in wrangler.jsonc vars, not secrets — both are public identifiers (the AUD appears in the login redirect); the security comes from verifying the signed token.
+- 2026-12-06 — Warm "paper"/"darkroom" palette as CSS tokens in globals.css, with the footer amber as the one accent — replaces pure white/black so the site reads as a photographer's, and makes dark mode a token swap.
+- 2026-12-06 — Theme set by an inline `<head>` script from localStorage (else the system setting) before paint; the toggle's icon and label are CSS-only — pages stay static and cached, with no flash and no hydration mismatch.
+- 2026-12-06 — Admin entry is a footer "Studio login" link for everyone, plus an "Edit" pill shown only on devices where /admin has been opened (localStorage flag) — cached pages can't know who is signed in; Access still guards /admin, so the flag is no security boundary.

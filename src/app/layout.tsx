@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Raleway } from "next/font/google";
 import { SITE_NAME } from "@/lib/site-config";
+import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
 // Self-hosted at build time by next/font (no runtime request to Google).
@@ -22,8 +23,11 @@ export default function RootLayout({
 	children: React.ReactNode;
 }>) {
 	return (
-		<html lang="en">
+		// suppressHydrationWarning: THEME_SCRIPT sets data-theme before React loads.
+		<html lang="en" suppressHydrationWarning>
 			<head>
+				{/* Runs before paint so a cached page never flashes the wrong theme. */}
+				<script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
 			</head>
 			<body className={`${raleway.variable} antialiased`}>{children}</body>

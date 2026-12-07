@@ -7,6 +7,9 @@
 	--admin-ok: #067647;
 	min-height: 100vh;
 	background: #fafafa;
+	/* The admin stays light whatever the site theme is. */
+	color: #111;
+	color-scheme: light;
 	font-size: 15px;
 	line-height: 1.45;
 }

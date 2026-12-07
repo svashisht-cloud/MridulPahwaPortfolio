@@ -1,3 +1,4 @@
+import { AdminPill } from "@/components/AdminPill";
 import { BackToTop } from "@/components/BackToTop";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -16,6 +17,7 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
 			<main id="main">{children}</main>
 			<SiteFooter settings={settings} />
 			<BackToTop />
+			<AdminPill />
 		</SmoothScroll>
 	);
 }

@@ -1,0 +1,32 @@
+/**
+ * Light/dark theme. The choice lives in localStorage; without one the system
+ * setting wins. THEME_SCRIPT runs inline in <head> before first paint, so a
+ * cached static page never flashes the wrong theme.
+ */
+export type Theme = "light" | "dark";
+
+export const THEME_STORAGE_KEY = "theme";
+
+export const THEME_SCRIPT = `(function(){try{var k=${JSON.stringify(THEME_STORAGE_KEY)},d=document.documentElement,m=matchMedia("(prefers-color-scheme: dark)");function a(){var t=localStorage.getItem(k);d.dataset.theme=t==="light"||t==="dark"?t:m.matches?"dark":"light"}a();m.addEventListener("change",a)}catch(e){}})()`;
+
+export function currentTheme(): Theme {
+	return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+}
+
+/** Switch theme and remember it, crossfading where the browser supports view transitions. */
+export function setTheme(theme: Theme) {
+	const apply = () => {
+		document.documentElement.dataset.theme = theme;
+	};
+	try {
+		localStorage.setItem(THEME_STORAGE_KEY, theme);
+	} catch {
+		// Private mode: the switch still works for this page.
+	}
+	const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+	if (!reduce && typeof document.startViewTransition === "function") document.startViewTransition(apply);
+	else apply();
+}
+
+/** localStorage flag set when /admin loads on this device; shows the "Edit" pill on public pages. */
+export const ADMIN_FLAG_KEY = "mp_admin";

@@ -3,6 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { SITE_NAME } from "@/lib/site-config";
+import { ADMIN_FLAG_KEY } from "@/lib/theme";
 import { api } from "./api";
 import { ProjectEditor } from "./ProjectEditor";
 import { ProjectList } from "./ProjectList";
@@ -17,12 +18,29 @@ export function AdminApp() {
 	const params = useSearchParams();
 	const projectId = params.get("project");
 	const [email, setEmail] = useState<string | null>(null);
+	const [pillOn, setPillOn] = useState(true);
 
 	useEffect(() => {
 		api<{ email: string }>("/me")
-			.then((r) => setEmail(r.email))
+			.then((r) => {
+				setEmail(r.email);
+				// Signed in: show the "Edit" shortcut on the public site on this device,
+				// unless it was hidden here before.
+				try {
+					if (localStorage.getItem(ADMIN_FLAG_KEY) === "off") setPillOn(false);
+					else localStorage.setItem(ADMIN_FLAG_KEY, "1");
+				} catch {}
+			})
 			.catch(() => setEmail(null));
 	}, []);
+
+	const togglePill = () => {
+		const next = !pillOn;
+		setPillOn(next);
+		try {
+			localStorage.setItem(ADMIN_FLAG_KEY, next ? "1" : "off");
+		} catch {}
+	};
 
 	const go = (id: string | null) => {
 		window.history.pushState(null, "", id ? `/admin?project=${encodeURIComponent(id)}` : "/admin");
@@ -39,6 +57,16 @@ export function AdminApp() {
 					<a className="admin-link" href="/" target="_blank" rel="noreferrer">
 						View site ↗
 					</a>
+					{email && (
+						<button
+							type="button"
+							className="admin-link"
+							onClick={togglePill}
+							title="A small Edit button on the public site, only on this device"
+						>
+							{pillOn ? "Hide Edit button on site" : "Show Edit button on site"}
+						</button>
+					)}
 					{email && <span className="admin-hint">{email}</span>}
 					<a className="admin-link" href="/cdn-cgi/access/logout">
 						Sign out

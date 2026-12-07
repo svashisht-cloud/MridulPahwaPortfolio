@@ -43,7 +43,7 @@ export default async function ProjectPage({ params }: Props) {
 	});
 
 	return (
-		<article className="project-column">
+		<article className="project-column" data-project-id={project.id}>
 			<div className="media-stack" data-cap={CAP_IMAGE_HEIGHT || undefined}>
 				{rows.map((row) => {
 					if (row.kind === "pair") {
@@ -87,7 +87,7 @@ export default async function ProjectPage({ params }: Props) {
 			</footer>
 
 			{related.length > 0 && (
-				<nav aria-label="More projects" className="border-t border-neutral-200 pt-8 pb-24">
+				<nav aria-label="More projects" className="border-t border-line pt-8 pb-24">
 					<ul className="grid grid-cols-3 gap-4 text-center text-[11px] tracking-[0.14em] uppercase">
 						{related.map((p) => (
 							<li key={p.id} className="min-w-0 break-words">

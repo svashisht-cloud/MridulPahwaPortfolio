@@ -33,9 +33,9 @@ Public portfolio for Mridul Pahwa (photo and video) on Cloudflare's free plans: 
 - `next.config.ts`: redirects `/book` to `/contact#book`.
 - `scripts/prepare-samples.sh`: originals become `sample-media/{1200,2560}/` (gitignored, not deployed) plus `src/lib/sample-manifest.json`.
 - `scripts/upload-samples.mts`: `npm run media:samples:local` (`-- --remote` for the real bucket) copies `sample-media/` into `MEDIA_BUCKET` at `<width>/<r2_key>` with `wrangler r2 bulk put`.
-- `src/app/layout.tsx`: root layout: `<html>`, `<body>`, font and `globals.css` only.
+- `src/app/layout.tsx`: root layout: `<html>` (with `suppressHydrationWarning`), `<body>`, font, `globals.css`, and the inline `THEME_SCRIPT` in `<head>`.
 - `src/app/(site)/`: every public page (a route group, so URLs have no `(site)`). `(site)/layout.tsx` wraps them in `SiteChrome`. `src/app/not-found.tsx`: the 404, also inside `SiteChrome`.
-- `src/app/globals.css`: all site CSS: variables, header and mobile menu, home slides, grids, project column, contact, search, footer.
+- `src/app/globals.css`: all site CSS: colour tokens (light, `[data-theme="dark"]`, and a `prefers-color-scheme` fallback when the theme script hasn't run), header and mobile menu, theme toggle, admin pill, home slides, grids, project column, contact, search, footer.
 - `src/app/(site)/page.tsx`: home: one sticky full-screen slide per featured project (`getHomeSlides()`).
 - `src/app/(site)/portfolios/page.tsx`: category cards. `portfolios/[category]/page.tsx` is a project grid per category.
 - `src/app/(site)/work/page.tsx`: "Projects": a grid of every published project.
@@ -48,13 +48,16 @@ Public portfolio for Mridul Pahwa (photo and video) on Cloudflare's free plans: 
 - `src/app/media/[width]/[...key]/route.ts`: the `next dev` twin of `/media/*` in `worker.ts`.
 - `src/app/search-index.json/route.ts`: the search index as a static, cached JSON route.
 - `src/components/SmoothScroll.tsx`: Lenis provider plus `useSmoothScroll()` (`stop`, `start`, `scrollTo`, `lenis`).
-- `src/components/SiteHeader.tsx`: split nav (Home, Portfolios, Projects | name | About, Contact, Search). It is `overlay` (fixed, transparent, white) on `/` and `solid` (sticky, white) elsewhere, condenses after 100px, and has a burger menu at 960px and below.
+- `src/components/SiteHeader.tsx`: split nav (Home, Portfolios, Projects | name | About, Contact, Search, theme toggle; the mobile menu has a labelled "Dark mode"/"Light mode" toggle). It is `overlay` (fixed, transparent, white) on `/` and `solid` (sticky, white) elsewhere, condenses after 100px, and has a burger menu at 960px and below.
 - `src/components/SearchOverlay.tsx`: full-screen search; fetches `/search-index.json` once, on first open.
-- `src/components/SiteFooter.tsx`: booking headline (Calendly), link row, and the full-width name signature. Takes `settings`; hides links whose setting is empty.
+- `src/components/SiteFooter.tsx`: booking headline (Calendly), link row (© plus a "Studio login" link to `/admin`), and the full-width name signature. Takes `settings`; hides links whose setting is empty.
 - `src/components/ContactForm.tsx`: client form: validation, honeypot, status messages.
 - `src/components/MediaImage.tsx`: the only `<img>` for stored photos (takes a `sizes` preset).
-- `src/components/SiteChrome.tsx`: the public frame: settings, `SmoothScroll`, skip link, `SiteHeader`, `<main>`, `SiteFooter`, `BackToTop`.
-- `src/components/admin/`: the admin UI (client). `AdminApp` (bar, views `/admin` and `/admin?project=<id>` via `history.pushState`), `ProjectList` (create, publish, home toggle, reorder, delete), `ProjectEditor` (details, publishing, credits, inline new category), `MediaGrid` (reorder, cover, alt, full width, delete), `Uploader` (drop zone, two files at a time, per-file progress), `resize.ts` (browser resizing), `api.ts` (fetch and XHR upload with progress), `useReorder` (HTML5 drag plus arrow buttons), `ConfirmDialog` (`<dialog>`).
+- `src/components/SiteChrome.tsx`: the public frame: settings, `SmoothScroll`, skip link, `SiteHeader`, `<main>`, `SiteFooter`, `BackToTop`, `AdminPill`.
+- `src/components/ThemeToggle.tsx`: sun/moon button; which icon and label show is CSS on `html[data-theme]`.
+- `src/components/AdminPill.tsx`: fixed bottom-left "Admin"/"Edit project" link, shown only when `localStorage.mp_admin === "1"`. On a project page it reads `data-project-id` from the `<article>` and links to `/admin?project=<id>`.
+- `src/lib/theme.ts`: `THEME_SCRIPT`, `setTheme()` (localStorage plus a view-transition crossfade), `currentTheme()`, `ADMIN_FLAG_KEY`.
+- `src/components/admin/`: the admin UI (client). `AdminApp` (bar with "View site", a show/hide toggle for the site's Edit pill, and sign out; views `/admin` and `/admin?project=<id>` via `history.pushState`; once signed in it sets the `mp_admin` flag unless it was hidden here), `ProjectList` (create, publish, home toggle, reorder, delete), `ProjectEditor` (details, publishing, credits, inline new category), `MediaGrid` (reorder, cover, alt, full width, delete), `Uploader` (drop zone, two files at a time, per-file progress), `resize.ts` (browser resizing), `api.ts` (fetch and XHR upload with progress), `useReorder` (HTML5 drag plus arrow buttons), `ConfirmDialog` (`<dialog>`).
 - `src/components/`: also `ProjectGrid` (two-up cover cards), `ScrollCue` (home "SCROLL" chevron), `BackToTop` (appears after 600px), `YouTubeFacade` (thumbnail, then nocookie iframe on click) and `useScrolledPast` (scroll-threshold hook).
 - `src/lib/images.ts`: `imageUrl()`, `buildSrcSet()`, `variantKey()`, `isImageWidth()`, `IMAGE_WIDTHS`, `IMAGE_SIZES`.
 - `src/lib/media/`: `keys.ts` (key formats and validation), `serve.ts` (`serveMedia()`), `upload.ts` (`parseUploadRequest()`, `handleUpload()`, size and type limits).
@@ -147,6 +150,10 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 - **Home:** each featured project is a `100svh` sticky `<section>`, so the next slide scrolls up over the previous one. The cover is `object-fit: cover`, with a centered "- TITLE -" link at 60% height. Only the first slide's image is eager.
 - **Footer:** a dark panel with a dot grid and warm glow (`--footer-accent: #e8b874`). "BOOK A 20-MIN CALL" and a giant "Let's create together. ↗" link to Calendly, then a row with © and Email/WhatsApp/social links. Last, "MRIDUL PAHWA" as an SVG `<text>` with `textLength=1000`, so it spans the footer width at any size, with full letters inside the footer padding and a soft fade.
 - **Favicon:** `public/favicon.svg`, an "MP" monogram drawn as paths, in white on a black rounded square.
+- **Colours and theme:**
+  - Tokens in `globals.css`: `--background` (paper `#f4f1ec` / darkroom `#0e0d0c`), `--surface`, `--foreground`, `--soft`, `--muted`, `--line`, `--line-strong`, `--placeholder`, `--accent` (`#b9853f` / `#e8b874`), `--danger`, `--footer-bg`. Tailwind exposes `foreground`, `muted`, `line` and `accent`.
+  - The theme is `data-theme` on `<html>`. It comes from `localStorage.theme`, else the system setting, and follows system changes until the visitor picks one.
+  - The footer is dark in both themes. The admin is always light (`.admin` sets its own colours).
 - **Header:** see `SiteHeader` above. The name sits in the middle, with Raleway uppercase and wide tracking.
 
 ## Contact
@@ -166,6 +173,7 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 ## Auth
 - **Cloudflare Access** (one-time email code) protects the **whole** workers.dev address until launch (only Shubh, Mridul and anyone added can see the site), enabled from the Worker's Domains & Routes settings. Verified: every path, `/media/*` included, redirects to the Access login, and a forged token is stopped by Access. At launch: public pages on the domain, Access only on `<domain>/admin*` and `/api/admin*`, `workers_dev` and `preview_urls` off.
 - **Token check:** `verifyAdmin()` (`src/lib/admin/auth.ts`) verifies `Cf-Access-Jwt-Assertion` with `jose` (RS256, issuer `https://<ACCESS_TEAM_DOMAIN>`, audience `ACCESS_AUD`, keys from `/cdn-cgi/access/certs`, cached per isolate). It runs in `worker.ts` for every admin path and again in every `/api/admin/*` handler. Missing config → 503 (fails closed); bad or missing token → 401.
+- **Way in for the client:** the footer's "Studio login" link (every page), and the "Edit" pill on devices where the admin has been opened. Neither is a security control: Access guards `/admin`.
 - **Dev bypass:** `ADMIN_DEV_EMAIL` (`.dev.vars` only) signs you in, but only when the request host is `localhost`, `127.0.0.1` or `[::1]`.
 - **Uploads** go through the Worker with the bucket bindings: no R2 API token, presigned URLs or bucket CORS.
 
@@ -192,5 +200,6 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 5. Replace the placeholder settings (WhatsApp, Calendly, email, socials, about) and the `wrangler.jsonc` contact vars.
 6. Set `metadataBase` once the domain is known; the build currently warns about it.
 7. Rename the Worker if the client wants a different name. It is currently `mridul-portfolio` in `wrangler.jsonc` and `package.json`.
+8. Design phases 2–5 (plan from 2026-12-06): serif display font, hairlines and grain; blur-up and scroll-reveal photos, home-slide polish, cursor; cover-to-project view transition, "Next project" panel, list view with hover preview, filter chips; testimonials and About upgrade.
 
 **TODO when the domain goes live:** set `"workers_dev": false` and `"preview_urls": false` in `wrangler.jsonc`. Until then Access covers the whole workers.dev address; after the move, either one left on would bypass the `/admin`-only Access app on the domain.

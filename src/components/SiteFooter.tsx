@@ -42,8 +42,14 @@ export function SiteFooter({ settings }: { settings: Settings }) {
 				</a>
 
 				<div className="site-footer__bar">
-					<p>
-						© {new Date().getFullYear()} {SITE_NAME}
+					<p className="site-footer__copy">
+						<span>
+							© {new Date().getFullYear()} {SITE_NAME}
+						</span>
+						{/* For the site owner; Cloudflare Access asks for the login. */}
+						<a href="/admin" className="site-footer__studio">
+							Studio login
+						</a>
 					</p>
 					<ul>
 						{links.map((l) => (
