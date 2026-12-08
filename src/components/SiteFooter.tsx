@@ -28,6 +28,7 @@ export function SiteFooter({ settings }: { settings: Settings }) {
 				<a
 					className="site-footer__cta"
 					data-magnetic
+					data-cursor="Book a call"
 					href={ctaHref}
 					{...(ctaExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
 				>
@@ -66,13 +67,14 @@ export function SiteFooter({ settings }: { settings: Settings }) {
 				</div>
 			</div>
 
-			{/* Signature: SVG textLength makes the name span the full width at any size; the viewBox fits the full letters. */}
+			{/* Signature: SVG textLength makes the name span the full width at any size; the viewBox cuts the letters
+			    off near the bottom edge, where the fade has nearly reached nothing, so it sits quietly under the footer. */}
 			<div className="site-footer__signature" aria-hidden="true">
-				<svg viewBox="-6 0 1012 122" preserveAspectRatio="xMidYMid meet">
+				<svg viewBox="-6 0 1012 96" preserveAspectRatio="xMidYMid meet">
 					<defs>
 						<linearGradient id="sig-fade" x1="0" y1="0" x2="0" y2="1">
-							<stop offset="0" stopColor="#fff" stopOpacity="0.9" />
-							<stop offset="1" stopColor="#fff" stopOpacity="0.35" />
+							<stop offset="0" stopColor="#fff" stopOpacity="0.5" />
+							<stop offset="1" stopColor="#fff" stopOpacity="0.04" />
 						</linearGradient>
 					</defs>
 					<text
