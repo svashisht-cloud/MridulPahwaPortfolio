@@ -9,7 +9,7 @@ Public portfolio for Mridul Pahwa (photo and video) on Cloudflare's free plans: 
 | Framework | Next.js 16.4 (App Router, TS, Tailwind 4) | built |
 | Hosting | Cloudflare Workers via `@opennextjs/cloudflare` | deployed to `https://mridul-portfolio.nucaluregaming.workers.dev` (temporary address) |
 | Smooth scroll | `lenis` | built |
-| Tests | vitest (166 tests) | built |
+| Tests | vitest (168 tests) | built |
 | Database | D1, plain SQL + `wrangler d1 migrations` (no ORM) | built; remote DB in APAC, migrated and seeded |
 | Photo storage | R2: `mridul-portfolio-media` (web copies) + `mridul-portfolio-originals` (private); served at `/media/*` by the Worker, `media.<domain>` after launch | built; remote buckets created, samples uploaded |
 | Resizing | In the admin's browser at upload (canvas, WebP 0.85, JPEG fallback); no Cloudflare resizing | built |
@@ -25,7 +25,7 @@ Public portfolio for Mridul Pahwa (photo and video) on Cloudflare's free plans: 
 - `AGENTS.md`: written by `next dev`. Points at the version-matched docs in `node_modules/next/dist/docs/`.
 - `docs/spec.md`: the full build spec. `docs/decisions.md` is the decision log.
 - `wrangler.jsonc`: Worker config. `main` is `worker.ts`. Bindings: assets, `IMAGES` (unused; was for next/image), `WORKER_SELF_REFERENCE`, `SEND_EMAIL`, `DB` (`mridul-portfolio`) and `NEXT_TAG_CACHE_D1` (`mridul-portfolio-tags`), both D1 in APAC; R2 `NEXT_INC_CACHE_R2_BUCKET` (`mridul-portfolio-cache`), `MEDIA_BUCKET` (`mridul-portfolio-media`) and `ORIGINALS_BUCKET` (`mridul-portfolio-originals`); vars `CONTACT_TO_EMAIL`/`CONTACT_FROM_EMAIL` and `ACCESS_TEAM_DOMAIN`/`ACCESS_AUD` (the Access app on the workers.dev address; not secrets). `env.build` repeats the D1 bindings with `DB` set to `"remote": true`; it is only for the deploy build (never `wrangler deploy --env build`). Keep its database ids in step with the top level. Run `npm run cf-typegen` after editing it.
-- `.dev.vars` (gitignored): `D1_QUERY_LOG=1`, and `ADMIN_DEV_EMAIL` (skips the admin login, honoured only on localhost).
+- `.dev.vars` (gitignored): `D1_QUERY_LOG=1`, `ADMIN_DEV_EMAIL` (skips the admin login, honoured only on localhost), and an empty `ADMIN_EMAILS` (so it is typed; production sets it as a secret).
 - `worker.ts`: Worker entry; a small router in front of `.open-next/worker.js`. It serves `GET /media/*` from `MEDIA_BUCKET`, checks the Access JWT for `/admin*` and `/api/admin*` (on the URL-decoded path), and streams `PUT /api/admin/upload` into R2, all without booting Next. With `D1_QUERY_LOG=1` it logs `[d1] GET /path app=N (s stmts) tags=N (s stmts)` per request (round trips to `DB` and to the tag cache).
 - `open-next.config.ts`: R2 incremental cache, D1 tag cache, `enableCacheInterception`. No queue.
 - `migrations/`: D1 schema (`0001_init.sql`; `0002_reviews.sql` adds `reviews` and `review_links`), applied with `npm run db:migrate:local`.
@@ -246,6 +246,7 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 ## Auth
 - **Cloudflare Access** (one-time email code) protects the **whole** workers.dev address until launch (only Shubh, Mridul and anyone added can see the site), enabled from the Worker's Domains & Routes settings. Verified: every path, `/media/*` included, redirects to the Access login, and a forged token is stopped by Access. At launch: public pages on the domain, Access only on `<domain>/admin*` and `/api/admin*`, `workers_dev` and `preview_urls` off.
 - **Token check:** `verifyAdmin()` (`src/lib/admin/auth.ts`) verifies `Cf-Access-Jwt-Assertion` with `jose` (RS256, issuer `https://<ACCESS_TEAM_DOMAIN>`, audience `ACCESS_AUD`, keys from `/cdn-cgi/access/certs`, cached per isolate). It runs in `worker.ts` for every admin path and again in every `/api/admin/*` handler. Missing config → 503 (fails closed); bad or missing token → 401.
+- **Email allowlist:** the token's email must also be in `ADMIN_EMAILS` (a Worker **secret**, comma-separated, case ignored; set with `npx wrangler secret put ADMIN_EMAILS`), else 403. So a widened Access policy still can't let anyone else in. Empty or unset → 503 for everyone (fails closed). The Access policy itself should allow exactly the same emails.
 - **Way in for the client:** the footer's "Studio login" link (every page), and the "Edit" pill on devices where the admin has been opened. Neither is a security control: Access guards `/admin`.
 - **Dev bypass:** `ADMIN_DEV_EMAIL` (`.dev.vars` only) signs you in, but only when the request host is `localhost`, `127.0.0.1` or `[::1]`.
 - **Uploads** go through the Worker with the bucket bindings: no R2 API token, presigned URLs or bucket CORS.
@@ -263,9 +264,10 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 | Static asset file | 25 MiB each | originals never go in `public/` |
 
 ## Status and next steps
-**Built:** everything in the Overview, plus Lenis, the image helper, portrait pairing, D1 with migrations and seed, the data layer, the R2 page cache with on-demand revalidation, the admin with browser-resized photo uploads and site settings, the interactive pages and effects, reviews (form, links, admin inbox, home, project pages, /reviews) and the Trusted-by strip, and 166 unit tests. Verified locally (`next dev` UI in a browser: create, upload 13–19 MB files, cover, alt, full width, reorder by arrows, publish, delete; preview: 60 MB streamed upload, publish re-renders only the affected pages, admin fails closed without Access). Not tested: drag-and-drop reordering by mouse, upload CPU time on the real Worker.
+**Built:** everything in the Overview, plus Lenis, the image helper, portrait pairing, D1 with migrations and seed, the data layer, the R2 page cache with on-demand revalidation, the admin with browser-resized photo uploads and site settings, the interactive pages and effects, reviews (form, links, admin inbox, home, project pages, /reviews) and the Trusted-by strip, and 168 unit tests. Verified locally (`next dev` UI in a browser: create, upload 13–19 MB files, cover, alt, full width, reorder by arrows, publish, delete; preview: 60 MB streamed upload, publish re-renders only the affected pages, admin fails closed without Access). Not tested: drag-and-drop reordering by mouse, upload CPU time on the real Worker.
 
 **Next:**
+- **Before the next deploy:** `npx wrangler secret put ADMIN_EMAILS` with Mridul's and Shubh's login emails; without it every admin request gets 503. Set the Access policy to exactly those emails.
 0. Reviews are live (migration 0002 applied remotely and deployed 2026-12-08). The remote DB has no sample reviews and no Trusted-by names; add them in the admin. Consider Turnstile on `/review` once the domain exists, if spam appears.
 1. Signed-in check on the live site: upload a real photo and confirm CPU time for the upload `PUT` and `/media` GETs with `wrangler tail` (deployed 2026-12-06 with the admin, Access on, both photo buckets created, samples uploaded, `REVALIDATE_SECRET` deleted).
 2. Custom domain: attach it to the Worker, attach `media.<domain>` to `mridul-portfolio-media` and set `NEXT_PUBLIC_MEDIA_BASE`, narrow Access to `/admin*` and `/api/admin*`, set `"workers_dev": false`, `"preview_urls": false` and `metadataBase`.

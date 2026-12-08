@@ -1,10 +1,10 @@
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair } from "jose";
 import { beforeAll, describe, expect, it } from "vitest";
-import { accessIssuer, isAdminPath, verifyAdmin, type AccessConfig } from "./auth";
+import { accessIssuer, configFromEnv, isAdminPath, parseEmailList, verifyAdmin, type AccessConfig } from "./auth";
 
 const TEAM = "team.cloudflareaccess.com";
 const AUD = "aud-tag-123";
-const CONFIG: AccessConfig = { teamDomain: TEAM, aud: AUD };
+const CONFIG: AccessConfig = { teamDomain: TEAM, aud: AUD, allowedEmails: ["mridul@example.com", "shubh@example.com"] };
 
 let keys: ReturnType<typeof createLocalJWKSet>;
 let sign: (claims?: Record<string, unknown>, opts?: { iss?: string; aud?: string; exp?: string }) => Promise<string>;
@@ -53,7 +53,14 @@ describe("verifyAdmin", () => {
 	});
 
 	it("fails closed when Access isn't configured", async () => {
-		expect(await verifyAdmin(req(await sign()), { teamDomain: TEAM }, keys)).toMatchObject({ ok: false, status: 503 });
+		expect(await verifyAdmin(req(await sign()), { teamDomain: TEAM, allowedEmails: ["mridul@example.com"] }, keys)).toMatchObject({ ok: false, status: 503 });
+		expect(await verifyAdmin(req(await sign()), { teamDomain: TEAM, aud: AUD }, keys)).toMatchObject({ ok: false, status: 503 });
+		expect(await verifyAdmin(req(await sign()), { ...CONFIG, allowedEmails: [] }, keys)).toMatchObject({ ok: false, status: 503 });
+	});
+
+	it("lets in only the allowed emails, ignoring case", async () => {
+		expect(await verifyAdmin(req(await sign({ email: "Shubh@Example.com" })), CONFIG, keys)).toEqual({ ok: true, email: "Shubh@Example.com" });
+		expect(await verifyAdmin(req(await sign({ email: "stranger@example.com" })), CONFIG, keys)).toMatchObject({ ok: false, status: 403 });
 	});
 
 	it("honours the dev bypass only on localhost", async () => {
@@ -65,6 +72,12 @@ describe("verifyAdmin", () => {
 });
 
 describe("helpers", () => {
+	it("parses the allowed email list", () => {
+		expect(parseEmailList(" A@x.com, b@y.com ,, ")).toEqual(["a@x.com", "b@y.com"]);
+		expect(parseEmailList(undefined)).toEqual([]);
+		expect(configFromEnv({ ADMIN_EMAILS: "M@x.com" }).allowedEmails).toEqual(["m@x.com"]);
+	});
+
 	it("normalises the team domain", () => {
 		expect(accessIssuer("https://team.cloudflareaccess.com/")).toBe("https://team.cloudflareaccess.com");
 		expect(accessIssuer(TEAM)).toBe("https://team.cloudflareaccess.com");
