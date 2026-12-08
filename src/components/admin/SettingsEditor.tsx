@@ -417,12 +417,11 @@ function ServicesCard({
 	const { errors, run } = useFieldErrors();
 	const dirty = JSON.stringify(list) !== JSON.stringify(initial);
 	const update = (i: number, p: Partial<ServiceForm>) => setList(list.map((x, j) => (j === i ? { ...x, ...p } : x)));
-	const catName = (slug: string | null) => categories.find((c) => c.slug === slug)?.name;
 
 	return (
 		<Card
 			title="Services"
-			hint="Shown on /services and in the moving band on the home page. Drag order with the arrows; hidden services stay saved but don't show."
+			hint="Shown on /services and in the moving band on the home page. Each service needs a photo. Drag order with the arrows; hidden services stay saved but don't show."
 			dirty={dirty}
 			onReset={() => setList(initial)}
 			onSave={() =>
@@ -500,7 +499,7 @@ function ServicesCard({
 											<small className="admin-hint">Adds a &quot;See the work&quot; link.</small>
 										</label>
 										<div className="admin-field">
-											<span>Photo</span>
+											<span>Photo (required)</span>
 											<div className="admin-row">
 												{photo && (
 													<img className="admin-service-photo" src={imageUrl(photo.r2Key, 1200)} width={photo.width} height={photo.height} alt="" />
@@ -508,17 +507,9 @@ function ServicesCard({
 												<button type="button" className="admin-btn" onClick={() => setPickerFor(i)}>
 													{photo ? "Change photo" : "Choose photo"}
 												</button>
-												{s.mediaId && (
-													<button type="button" className="admin-link" onClick={() => update(i, { mediaId: null })}>
-														Use category cover
-													</button>
-												)}
 											</div>
-											{!s.mediaId && (
-												<small className="admin-hint">
-													{s.categorySlug ? `Using the ${catName(s.categorySlug) ?? "category"} cover.` : "No photo: pick one or link a category."}
-												</small>
-											)}
+											{!s.mediaId && <small className="admin-hint">Required: every service shows a photo on /services.</small>}
+											<Err text={errors[`services.${i}.mediaId`]} />
 										</div>
 									</div>
 									<label className="admin-check">

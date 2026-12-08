@@ -60,11 +60,11 @@ describe("parseSettingsPatch", () => {
 			services: [
 				{ id: "weddings", name: "Weddings", includes: "One\n\n Two \nThree", categorySlug: "wedding", mediaId: "abc-1", price: "", hidden: false },
 				{ name: "Weddings", includes: [], categorySlug: "Not A Slug", mediaId: "bad id!" },
-				{ id: "weddings", name: "Films" },
-				{ name: "" },
+				{ id: "weddings", name: "Films", mediaId: "abc-2" },
+				{ name: "", mediaId: "abc-3" },
 			],
 		});
-		expect(errors).toEqual({ "services.3.name": "Give the service a name." });
+		expect(errors).toEqual({ "services.1.mediaId": "Choose a photo for this service.", "services.3.name": "Give the service a name." });
 		const s = data.services!;
 		expect(s.map((x) => x.id)).toEqual(["weddings", "weddings-2", "films", "service-4"]);
 		expect(s[0]).toMatchObject({ includes: ["One", "Two", "Three"], categorySlug: "wedding", mediaId: "abc-1", price: null });

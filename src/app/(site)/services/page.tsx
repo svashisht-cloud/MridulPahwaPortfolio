@@ -22,7 +22,15 @@ export const metadata: Metadata = {
 export default async function ServicesPage() {
 	const [settings, { photos, categories }] = await Promise.all([getSettings(), getServicePhotos()]);
 	const bySlug = new Map(categories.map((c) => [c.slug, c]));
-	const rows: ServiceRow[] = visibleServices(settings.services).map((s) => {
+	const services = visibleServices(settings.services);
+	const own = services.map((s) => (s.mediaId && photos[s.mediaId]) || (s.categorySlug && bySlug.get(s.categorySlug)?.cover) || null);
+	// The admin requires a photo per service, but one can still go missing (deleted, or its
+	// project unpublished). Then borrow a category cover not already shown, so the panel is never empty.
+	const used = new Set(own.flatMap((p) => (p ? [p.id] : [])));
+	const spare = categories.flatMap((c) => (c.cover && !used.has(c.cover.id) ? [c.cover] : []));
+	const anyCover = categories.find((c) => c.cover)?.cover ?? null;
+	let next = 0;
+	const rows: ServiceRow[] = services.map((s, i) => {
 		const cat = s.categorySlug ? bySlug.get(s.categorySlug) : undefined;
 		return {
 			id: s.id,
@@ -30,7 +38,7 @@ export default async function ServicesPage() {
 			summary: s.summary,
 			includes: s.includes,
 			price: s.price,
-			photo: (s.mediaId && photos[s.mediaId]) || cat?.cover || null,
+			photo: own[i] ?? spare[next++ % Math.max(1, spare.length)] ?? anyCover,
 			workHref: cat ? `/portfolios/${cat.slug}` : null,
 		};
 	});
@@ -39,7 +47,7 @@ export default async function ServicesPage() {
 		<div className="services">
 			<header className="services__head">
 				<p className="home-kicker">What I shoot</p>
-				<h1 className="home-headline">
+				<h1 className="page-title">
 					<SplitLetters text="Services" />
 				</h1>
 				<p className="home-lede">

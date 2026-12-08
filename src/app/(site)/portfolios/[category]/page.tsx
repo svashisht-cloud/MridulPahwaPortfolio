@@ -30,7 +30,7 @@ export default async function CategoryPage({ params }: Props) {
 				<p className="home-kicker">
 					<Link href="/portfolios">Portfolios</Link>
 				</p>
-				<h1 className="home-headline">
+				<h1 className="page-title">
 					<SplitLetters text={data.category.name} />
 				</h1>
 				{data.category.description && <p className="home-lede">{data.category.description}</p>}

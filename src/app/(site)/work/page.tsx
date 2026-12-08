@@ -10,7 +10,7 @@ export default async function ProjectsPage() {
 		<div className="work-page">
 			<header className="work-page__head">
 				<p className="home-kicker">Selected work</p>
-				<h1 className="home-headline">
+				<h1 className="page-title">
 					<SplitLetters text="Projects" />
 				</h1>
 			</header>

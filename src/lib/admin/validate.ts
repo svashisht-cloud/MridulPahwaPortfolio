@@ -287,6 +287,8 @@ export function parseSettingsPatch(raw: unknown): { data: SettingsPatch; errors:
 				ids.add(id);
 				const categorySlug = typeof o.categorySlug === "string" && SLUG_RE.test(o.categorySlug) ? o.categorySlug : null;
 				const mediaId = typeof o.mediaId === "string" && ID_RE.test(o.mediaId) ? o.mediaId : null;
+				// Every service needs its own photo: /services shows it in the panel and the hero's prints.
+				if (!mediaId) errors[`services.${i}.mediaId`] = "Choose a photo for this service.";
 				return {
 					id,
 					name,

@@ -213,6 +213,9 @@ body {
 		width 0.35s ease,
 		height 0.35s ease;
 }
+.site-header__socials li {
+	display: flex; /* not a text line, so the icon centres instead of sitting on a baseline */
+}
 .site-header__socials a {
 	display: inline-flex;
 	opacity: 0.85;
@@ -261,6 +264,13 @@ body {
 .site-header[data-condensed] .site-header__tagline {
 	opacity: 0;
 	max-height: 0;
+}
+/* Condensed: one row, everything centred on it (the tagline's gap goes too, so nothing sits high). */
+.site-header[data-condensed] .site-header__inner {
+	align-items: center;
+}
+.site-header[data-condensed] .site-header__brand {
+	gap: 0;
 }
 .site-header[data-menu-open] .site-header__brand,
 .site-header[data-menu-open] .site-header__socials {
@@ -914,7 +924,7 @@ body {
  * Elsewhere (and under reduced motion) it is a plain sticky stack.
  */
 .stack {
-	timeline-scope: --stack-2, --stack-3, --stack-4, --stack-5, --stack-6, --stack-7, --stack-8;
+	timeline-scope: --stack-2, --stack-3, --stack-4, --stack-5, --stack-6, --stack-7, --stack-8, --stack-9, --stack-10;
 }
 .stack__item {
 	--ink: var(--foreground);
@@ -1017,6 +1027,8 @@ body {
 		.stack__item[data-stack="6"] { view-timeline-name: --stack-6; }
 		.stack__item[data-stack="7"] { view-timeline-name: --stack-7; }
 		.stack__item[data-stack="8"] { view-timeline-name: --stack-8; }
+		.stack__item[data-stack="9"] { view-timeline-name: --stack-9; }
+		.stack__item[data-stack="10"] { view-timeline-name: --stack-10; }
 		.stack__item[data-stack="1"] > :is(.stack__inner, .stack__veil) { animation-timeline: --stack-2; }
 		.stack__item[data-stack="2"] > :is(.stack__inner, .stack__veil) { animation-timeline: --stack-3; }
 		.stack__item[data-stack="3"] > :is(.stack__inner, .stack__veil) { animation-timeline: --stack-4; }
@@ -1024,7 +1036,11 @@ body {
 		.stack__item[data-stack="5"] > :is(.stack__inner, .stack__veil) { animation-timeline: --stack-6; }
 		.stack__item[data-stack="6"] > :is(.stack__inner, .stack__veil) { animation-timeline: --stack-7; }
 		.stack__item[data-stack="7"] > :is(.stack__inner, .stack__veil) { animation-timeline: --stack-8; }
-		.stack__item:last-child > :is(.stack__inner, .stack__veil) { animation: none; }
+		.stack__item[data-stack="8"] > :is(.stack__inner, .stack__veil) { animation-timeline: --stack-9; }
+		.stack__item[data-stack="9"] > :is(.stack__inner, .stack__veil) { animation-timeline: --stack-10; }
+		/* Nothing slides over the last layer (scripts may follow it, so not :last-child), nor past layer 10. */
+		.stack__item:not(:has(~ .stack__item)) > :is(.stack__inner, .stack__veil),
+		.stack__item[data-stack="10"] > :is(.stack__inner, .stack__veil) { animation: none; }
 	}
 }
 
@@ -1559,9 +1575,10 @@ body {
 	margin-inline: auto;
 	padding: 48px var(--column-pad) 96px;
 }
+/* Every page's name (Portfolios, Services, Projects, a category, Contact, the review form): one size, one weight. */
 .page-title {
 	text-align: center;
-	font-weight: 300;
+	font-weight: 500;
 	font-size: clamp(26px, 3.4vw, 40px);
 	letter-spacing: 0.18em;
 	text-transform: uppercase;
@@ -2009,6 +2026,10 @@ body {
 	gap: 22px;
 	margin-bottom: clamp(48px, 7vw, 96px);
 	text-align: center;
+}
+.services__head .page-title,
+.work-page__head .page-title {
+	margin-bottom: 0;
 }
 .services__head .home-kicker {
 	color: var(--accent);

@@ -6,6 +6,15 @@
  */
 import manifest from "./sample-manifest.json" with { type: "json" };
 import { DEFAULT_SERVICES } from "./services.ts"; // .ts: scripts/seed.mts runs this file in plain Node
+
+/** One sample photo per default service (portrait-shaped, for the /services panel). */
+const SAMPLE_SERVICE_PHOTOS: Record<string, string> = {
+	weddings: "sample-late-summer-light-m8",
+	"pre-wedding": "sample-monsoon-portraits-m1",
+	events: "sample-city-in-may-m2",
+	portraits: "sample-the-gathering-m7",
+	films: "sample-winter-notes-m3",
+};
 import type { SeedReview } from "./data/seed-sql";
 import type { Category, Credit, ImageMedia, Media, Project, ProjectWithMedia, Settings, YouTubeMedia } from "./types";
 
@@ -213,7 +222,7 @@ export const SAMPLE_SETTINGS: Settings = {
 			{ title: "Relive it", text: "You get a carefully edited gallery and film, delivered with care, ready to share and keep." },
 		],
 	},
-	services: DEFAULT_SERVICES,
+	services: DEFAULT_SERVICES.map((s) => ({ ...s, mediaId: SAMPLE_SERVICE_PHOTOS[s.id] ?? null })),
 	cursor: "viewfinder",
 	heroText: "medium",
 	// PLACEHOLDER names so the strip can be seen; Mridul replaces them in Site settings.

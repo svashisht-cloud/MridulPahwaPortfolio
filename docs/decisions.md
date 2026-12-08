@@ -122,3 +122,7 @@ Append-only. One line per decision: `YYYY-MM-DD — decision — why`.
 - 2026-12-08 — /services gets a photo fan hero, a sticky photo panel with an ink wipe on hover, "How booking works" and an FAQ — the client found the plain list too dull; the panel replaces the cursor-following photo, so the wipe is a solid fill rather than a second copy of the photo.
 - 2026-12-08 — Less space above the heading on /services, /work and category pages — the gap under the header looked like a mistake.
 - 2026-12-08 — The steps and FAQ copy lives in `site-config.ts` as placeholders, not in settings — it can move to the admin later if Mridul wants to edit it himself.
+- 2026-12-08 — Every service must have its own photo (checked in `parseSettingsPatch`), and /services falls back to an unused category cover if one goes missing — the sticky panel and the photo fan must never be empty.
+- 2026-12-08 — Every page's name (Portfolios, Services, Projects, a category, Contact, the review form) uses `.page-title`, now weight 500 — consistent titles across pages, a touch heavier than the old 300. About and /reviews keep their hero headings (they're statements, not page names).
+- 2026-12-08 — The condensed header centres its row — the tagline's gap stayed after it faded, so the icons sat high.
+- 2026-12-08 — Stack timelines cover up to 10 layers and the last layer is found with `:has()` instead of `:last-child` — adding Kind words made the CTA layer 8, which had no timeline, so its veil followed the page scroll and left it 50% dark at the bottom of the page.
