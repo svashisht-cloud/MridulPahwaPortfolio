@@ -11,8 +11,10 @@ import {
 	adminGetHero,
 	adminGetHeroPhotos,
 	adminGetProject,
+	adminGetSettings,
 	adminListProjects,
 	adminSetHero,
+	adminSetSettings,
 	adminPublishState,
 	adminReorderMedia,
 	adminReorderProjects,
@@ -20,6 +22,7 @@ import {
 	adminUpdateProject,
 } from "./admin";
 import { SAMPLE_HERO } from "../sample-data";
+import { adminCreateReviewLink } from "./reviews";
 import { queryHome, queryHomeSlides, queryProject, queryProjectCards } from "./queries";
 import { createTestDb, type TestDb } from "./sqlite-test-db";
 
@@ -116,6 +119,36 @@ describe("media", () => {
 		expect(await adminDeleteMedia(db, added.id)).toBeNull();
 	});
 
+	it("deleting another photo keeps the chosen cover", async () => {
+		const added = await adminAddImage(db, "sample-city-in-may", image("sample-city-in-may"));
+		const cover = (await adminGetProject(db, "sample-city-in-may"))!.media[0].id;
+		await adminUpdateProject(db, "sample-city-in-may", { coverMediaId: cover });
+		await adminDeleteMedia(db, added.id);
+		expect((await adminGetProject(db, "sample-city-in-may"))!.coverMediaId).toBe(cover);
+	});
+
+	it("won't publish without a photo, or delete a published project's last photo", async () => {
+		await adminCreateProject(db, { id: "n1", title: "Empty" });
+		await expect(adminUpdateProject(db, "n1", { status: "published" })).rejects.toBeInstanceOf(ValidationError);
+		const only = await adminAddImage(db, "n1", image("n1"));
+		await adminUpdateProject(db, "n1", { status: "published" });
+		await expect(adminDeleteMedia(db, only.id)).rejects.toBeInstanceOf(ValidationError);
+		await adminUpdateProject(db, "n1", { status: "draft" });
+		expect(await adminDeleteMedia(db, only.id)).toMatchObject({ projectId: "n1" });
+	});
+
+	it("a service whose photo was deleted loads as 'no photo' and names that service on save", async () => {
+		const added = await adminAddImage(db, "sample-city-in-may", image("sample-city-in-may"));
+		const { settings } = await adminGetSettings(db);
+		const services = settings.services.map((s, i) => (i === 1 ? { ...s, mediaId: added.id } : s));
+		await adminSetSettings(db, { services });
+		await adminDeleteMedia(db, added.id);
+		expect((await adminGetSettings(db)).settings.services[1].mediaId).toBeNull();
+		const err = await adminSetSettings(db, { services }).catch((e) => e);
+		expect(err).toBeInstanceOf(ValidationError);
+		expect(err.errors["services.1.mediaId"]).toBeTruthy();
+	});
+
 	it("deleting a project returns its photo keys and clears category covers", async () => {
 		const before = (await adminGetProject(db, "sample-late-summer-light"))!;
 		const keys = await adminDeleteProject(db, "sample-late-summer-light");
@@ -145,6 +178,11 @@ describe("adminPublishState", () => {
 			const page = await queryProject(db, r.slug);
 			expect(page?.related.map((x) => x.slug)).toContain("city-in-may");
 		}
+	});
+
+	it("lists the project's active review link codes, drafts included", async () => {
+		const link = await adminCreateReviewLink(db, { projectId: "sample-archive-draft", label: null });
+		expect((await adminPublishState(db, "sample-archive-draft"))?.reviewCodes).toEqual([link.code]);
 	});
 
 	it("is unpublished for drafts and null for unknown ids", async () => {

@@ -1,5 +1,6 @@
 import { adminContext, errorResponse, fail, idParam, json, publishChange, readJson } from "@/lib/admin/api";
 import { parseNewImage, parseNewVideo } from "@/lib/admin/validate";
+import { IMAGE_WIDTHS, variantKey } from "@/lib/images";
 import { adminAddImage, adminAddVideo, adminProjectExists, adminPublishState } from "@/lib/data/admin";
 
 export const dynamic = "force-dynamic";
@@ -36,9 +37,9 @@ export async function POST(request: Request, { params }: Params) {
 		} else {
 			const { data, error } = parseNewImage(body, id);
 			if (!data) return fail(error ?? "Invalid photo.", 400);
-			// The web copies must really be there.
-			const stored = await ctx.env.MEDIA_BUCKET?.head(`1200/${data.r2Key}`);
-			if (!stored) return fail("The upload didn't finish. Please try again.", 409);
+			// Both web copies must really be there.
+			const stored = await Promise.all(IMAGE_WIDTHS.map((w) => ctx.env.MEDIA_BUCKET?.head(variantKey(data.r2Key, w))));
+			if (stored.some((o) => !o)) return fail("The upload didn't finish. Please try again.", 409);
 			media = await adminAddImage(ctx.db, id, data);
 		}
 		const state = await adminPublishState(ctx.db, id);

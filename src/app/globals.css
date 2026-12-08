@@ -1929,7 +1929,8 @@ body {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: space-between;
-	align-items: center;
+	/* Baseline, not centre: the links' underline padding would lift the © line. */
+	align-items: baseline;
 	gap: 16px 32px;
 	margin-top: clamp(48px, 6vw, 88px);
 	padding-top: 24px;
@@ -1942,6 +1943,7 @@ body {
 .site-footer__copy {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: baseline;
 	gap: 8px 28px;
 }
 .site-footer__bar a.site-footer__studio {
@@ -1969,7 +1971,8 @@ body {
 .site-footer__signature {
 	max-width: 1400px;
 	margin: clamp(40px, 6vw, 80px) auto 0;
-	padding: 0 clamp(20px, 5vw, 64px) clamp(24px, 4vw, 56px);
+	/* No bottom padding: the name runs off the footer's lower edge. */
+	padding: 0 clamp(20px, 5vw, 64px);
 	line-height: 0;
 }
 .site-footer__signature svg {

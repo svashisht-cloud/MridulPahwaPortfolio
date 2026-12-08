@@ -407,9 +407,11 @@ export function parseSettingsPatch(raw: unknown): { data: SettingsPatch; errors:
 	}
 
 	if (raw.trusted !== undefined) {
-		const t = isObject(raw.trusted) ? raw.trusted : {};
-		const items = Array.isArray(t.items) ? t.items : [];
-		if (items.length > SETTINGS_LIMITS.trusted) errors.trusted = `At most ${SETTINGS_LIMITS.trusted} names.`;
+		// Malformed input is an error, never "empty": saving an empty list deletes every logo.
+		const t = isObject(raw.trusted) ? raw.trusted : null;
+		const items = t && Array.isArray(t.items) ? t.items : null;
+		if (!t || !items) errors.trusted = "Trusted by didn't come through properly. Please reload and try again.";
+		else if (items.length > SETTINGS_LIMITS.trusted) errors.trusted = `At most ${SETTINGS_LIMITS.trusted} names.`;
 		else {
 			const ids = new Set<string>();
 			data.trusted = {
@@ -428,6 +430,8 @@ export function parseSettingsPatch(raw: unknown): { data: SettingsPatch; errors:
 						l && typeof l.r2Key === "string" && SITE_ASSET_KEY_RE.test(l.r2Key) && Number(l.width) > 0 && Number(l.height) > 0
 							? { r2Key: l.r2Key, width: Math.round(Number(l.width)), height: Math.round(Number(l.height)) }
 							: null;
+					// A logo that doesn't parse would be deleted on save: refuse instead.
+					if (o.logo != null && !logo) errors[`trusted.${i}.logo`] = "That logo didn't come through properly.";
 					return { id, name, url: url || null, logo };
 				}),
 			};

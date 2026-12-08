@@ -58,8 +58,9 @@ export function ReviewForm({
 		setServerError("");
 		try {
 			const res = await fetch("/api/reviews", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(raw) });
-			const body = (await res.json().catch(() => ({}))) as { errors?: Errors; error?: string };
-			if (res.ok) {
+			const body = (await res.json().catch(() => ({}))) as { ok?: boolean; errors?: Errors; error?: string };
+			// Only the server's own "ok" counts: a login page or proxy can answer 200 too.
+			if (res.ok && body.ok === true) {
 				setStatus("sent");
 				// The intro hides (CSS) and the thank-you takes the page: start it from the top.
 				scrollTo(0);

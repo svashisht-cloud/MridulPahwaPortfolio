@@ -1,7 +1,8 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { oneLine } from "@/lib/contact";
 import type { Db } from "@/lib/data/queries";
-import { TooManyReviewsError, insertFormReview } from "@/lib/data/reviews";
+import { ExpiredLinkError, TooManyReviewsError, insertFormReview } from "@/lib/data/reviews";
+import { readJsonBody } from "@/lib/json-body";
 import { looksLikeBot, parseReview } from "@/lib/reviews";
 
 /**
@@ -11,18 +12,9 @@ import { looksLikeBot, parseReview } from "@/lib/reviews";
  * and an optional email to Mridul.
  */
 export async function POST(request: Request) {
-	if (!request.headers.get("content-type")?.includes("application/json")) {
-		return Response.json({ error: "Expected JSON." }, { status: 415 });
-	}
-	const length = Number(request.headers.get("content-length") ?? 0);
-	if (length > 20_000) return Response.json({ error: "That's a little too long." }, { status: 413 });
-
-	let raw: unknown;
-	try {
-		raw = await request.json();
-	} catch {
-		return Response.json({ error: "Invalid request." }, { status: 400 });
-	}
+	const body = await readJsonBody(request, 20_000);
+	if (!body.ok) return Response.json({ error: body.status === 413 ? "That's a little too long." : body.error }, { status: body.status });
+	const raw = body.value;
 
 	const { data, errors } = parseReview(raw);
 	// Honeypot filled or sent inhumanly fast: pretend it worked so bots learn nothing.
@@ -36,6 +28,12 @@ export async function POST(request: Request) {
 	} catch (err) {
 		if (err instanceof TooManyReviewsError) {
 			return Response.json({ error: "We can't take more reviews right now. Please try again in a day or two." }, { status: 503 });
+		}
+		if (err instanceof ExpiredLinkError) {
+			return Response.json(
+				{ error: "This review link has been switched off. Please ask for a new one, or copy your words and use the general review page (/review)." },
+				{ status: 410 },
+			);
 		}
 		console.error("reviews: insert failed", err);
 		return Response.json({ error: "Sorry, that didn't go through. Please try again." }, { status: 500 });

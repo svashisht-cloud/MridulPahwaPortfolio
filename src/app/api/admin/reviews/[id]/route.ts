@@ -29,6 +29,10 @@ export async function PATCH(request: Request, { params }: Params) {
 	try {
 		const before = await adminGetReview(ctx.db, id);
 		if (!before) return fail("Not found.", 404);
+		// A review shows only with the customer's permission (ticked on the form, or recorded here).
+		if ((data.status ?? before.status) === "approved" && !(data.consent ?? before.consent)) {
+			return fail("Record the customer's permission before approving.", 422, { consent: "The customer hasn't given permission yet." });
+		}
 		await adminUpdateReview(ctx.db, id, data);
 		const review = await adminGetReview(ctx.db, id);
 		return json({ review, revalidated: await republish(ctx.db, before, review) });

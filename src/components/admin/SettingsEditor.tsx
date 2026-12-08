@@ -353,8 +353,9 @@ function ContactCard({ settings, save }: { settings: Settings; save: Save }) {
 			}
 		>
 			<label className="admin-field">
-				<span>Email</span>
+				<span>Public contact email</span>
 				<input type="text" inputMode="email" value={form.email} maxLength={200} placeholder="hello@yourdomain.com" onChange={(e) => set({ email: e.target.value })} />
+				<small className="admin-hint">Shown on the site. The contact form&apos;s messages go to the inbox set up in Cloudflare, not to this address.</small>
 				<Err text={errors.contactEmail} />
 			</label>
 			<div className="admin-grid-2">
@@ -451,10 +452,12 @@ function TrustedCard({ trusted, save }: { trusted: TrustedContent; save: Save })
 	async function pickLogo(i: number, file: File | undefined) {
 		if (!file) return;
 		setUploadError(null);
-		setBusy(items[i].id);
+		// By id, not position: rows can move or go while the logo uploads.
+		const id = items[i].id;
+		setBusy(id);
 		try {
 			const logo = await uploadLogo(file);
-			setForm((f) => ({ ...f, items: f.items.map((x, j) => (j === i ? { ...x, logo } : x)) }));
+			setForm((f) => ({ ...f, items: f.items.map((x) => (x.id === id ? { ...x, logo } : x)) }));
 		} catch (err) {
 			setUploadError(err instanceof Error ? err.message : "The logo couldn't be uploaded.");
 		} finally {

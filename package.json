@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "predeploy": "scripts/check-remote-migrations.sh",
+    "preupload": "scripts/check-remote-migrations.sh",
     "deploy": "NEXT_DEV_WRANGLER_ENV=build opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "upload": "NEXT_DEV_WRANGLER_ENV=build opennextjs-cloudflare build && opennextjs-cloudflare upload",
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",

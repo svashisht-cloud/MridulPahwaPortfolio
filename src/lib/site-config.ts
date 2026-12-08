@@ -8,6 +8,12 @@ import type { AboutPhoto, ImageMedia, Settings } from "./types";
 export const SITE_NAME = "Mridul Pahwa";
 
 /** Under the name in the header. */
+/**
+ * The public address, for absolute links in share previews (og:image).
+ * `NEXT_PUBLIC_SITE_URL` at build time wins; change the fallback to the domain at launch.
+ */
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://mridul-portfolio.nucaluregaming.workers.dev";
+
 export const SITE_TAGLINE = "Event & Wedding Photographer";
 
 /** Site menu, in order. The menu lists the portfolio categories under "/portfolios". */

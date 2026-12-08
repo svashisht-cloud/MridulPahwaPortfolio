@@ -30,8 +30,9 @@ export function ContactForm() {
 				headers: { "content-type": "application/json" },
 				body: JSON.stringify(raw),
 			});
-			const body = (await res.json().catch(() => ({}))) as { errors?: ContactErrors; error?: string };
-			if (res.ok) {
+			const body = (await res.json().catch(() => ({}))) as { ok?: boolean; errors?: ContactErrors; error?: string };
+			// Only the server's own "ok" counts: a login page or proxy can answer 200 too.
+			if (res.ok && body.ok === true) {
 				setStatus("sent");
 				form.reset();
 				return;
