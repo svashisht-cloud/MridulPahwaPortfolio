@@ -142,3 +142,4 @@ Append-only. One line per decision: `YYYY-MM-DD — decision — why`.
 2026-12-08 — `metadataBase` comes from `SITE_URL` (workers.dev now, the domain at launch) — share previews pointed at localhost.
 2026-12-08 — Deploys check for pending remote D1 migrations first and stop — the deploy build prerenders from remote D1, so a missing migration broke the build or the pages; the check never applies or seeds.
 2026-12-08 — Deferred: an R2 cleanup queue for orphaned uploads and failed deletes — it needs a new table; only storage is wasted, and saving a photo now checks both web copies exist.
+2026-12-08 — Deploy from GitHub Actions on every merge to `main` (checks on every PR), with a scoped Cloudflare API token as a repo secret — manual deploys were easy to forget; Actions over Workers Builds because the build reads the remote D1 and we control exactly what runs and with which token.
