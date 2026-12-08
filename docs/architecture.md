@@ -250,7 +250,7 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 ## Free-tier limits
 | Limit | Free | Our guard |
 | --- | --- | --- |
-| Worker size | 3 MB gzip | currently **≈1.23 MB** gzip (1,231 KiB, built 2026-12-08; deployed build 1,161 KiB); no heavy dependencies |
+| Worker size | 3 MB gzip | currently **≈1.24 MB** gzip (1,236 KiB, deployed 2026-12-08); no heavy dependencies |
 | CPU per request | 10 ms | static or cached public pages |
 | Requests | 100k a day | static assets don't count; until launch each photo view is 1 Worker request (`/media/*`, browser-cached for a year) |
 | Image resizes | 5,000 unique a month | not used: the browser makes both copies at upload |
@@ -263,7 +263,7 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 **Built:** everything in the Overview, plus Lenis, the image helper, portrait pairing, D1 with migrations and seed, the data layer, the R2 page cache with on-demand revalidation, the admin with browser-resized photo uploads and site settings, the interactive pages and effects, reviews (form, links, admin inbox, home, project pages, /reviews) and the Trusted-by strip, and 151 unit tests. Verified locally (`next dev` UI in a browser: create, upload 13–19 MB files, cover, alt, full width, reorder by arrows, publish, delete; preview: 60 MB streamed upload, publish re-renders only the affected pages, admin fails closed without Access). Not tested: drag-and-drop reordering by mouse, upload CPU time on the real Worker.
 
 **Next:**
-0. Before the next deploy: `npx wrangler d1 migrations apply DB --remote` (adds the two review tables; additive, no seed). The remote DB has no sample reviews. Consider Turnstile on `/review` once the domain exists, if spam appears.
+0. Reviews are live (migration 0002 applied remotely and deployed 2026-12-08). The remote DB has no sample reviews and no Trusted-by names; add them in the admin. Consider Turnstile on `/review` once the domain exists, if spam appears.
 1. Signed-in check on the live site: upload a real photo and confirm CPU time for the upload `PUT` and `/media` GETs with `wrangler tail` (deployed 2026-12-06 with the admin, Access on, both photo buckets created, samples uploaded, `REVALIDATE_SECRET` deleted).
 2. Custom domain: attach it to the Worker, attach `media.<domain>` to `mridul-portfolio-media` and set `NEXT_PUBLIC_MEDIA_BASE`, narrow Access to `/admin*` and `/api/admin*`, set `"workers_dev": false`, `"preview_urls": false` and `metadataBase`.
 3. Admin extras: YouTube links (oEmbed), an editor for `MRIDUL_PHOTO`, category rename/cover/order, home-slide order.
