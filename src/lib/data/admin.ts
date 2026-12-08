@@ -339,6 +339,22 @@ export async function adminGetHero(db: Db): Promise<string[]> {
 	return (mediaRes.results as { id: string }[]).map((r) => r.id);
 }
 
+/** The hero photos themselves, in display order, with their project (for the hero editor). */
+export async function adminGetHeroPhotos(db: Db): Promise<AdminPhoto[]> {
+	const { results } = await db
+		.prepare(
+			`SELECT m.*, p.title AS p_title, p.status AS p_status FROM media m
+			 JOIN projects p ON p.id = m.project_id
+			 JOIN json_each(COALESCE((SELECT value FROM settings WHERE key = 'hero'), '[]')) j ON j.value = m.id
+			 WHERE m.kind = 'image' ORDER BY j.key`,
+		)
+		.all<MediaRow & { p_title: string; p_status: string }>();
+	return results.flatMap((r) => {
+		const m = rowToMedia(r);
+		return m?.kind === "image" ? [{ media: m, projectTitle: r.p_title, published: r.p_status === "published" }] : [];
+	});
+}
+
 /** Replaces the hero photos. Each id must be a stored photo. */
 export async function adminSetHero(db: Db, ids: string[]): Promise<string[]> {
 	if (ids.length > HERO_MAX) throw new ValidationError({ ids: `The hero holds ${HERO_MAX} photos.` });

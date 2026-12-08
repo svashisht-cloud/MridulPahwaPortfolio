@@ -7,6 +7,7 @@ import type {
 	Category,
 	CategoryRef,
 	Credit,
+	CursorStyle,
 	ImageMedia,
 	Media,
 	MediaLayout,
@@ -15,7 +16,10 @@ import type {
 	ServiceItem,
 	Settings,
 	SocialLink,
+	TrustedContent,
+	TrustedItem,
 } from "../types";
+import { CURSOR_STYLES, isHeroTextSize } from "../types.ts"; // .ts: reached from scripts/seed.mts (plain Node)
 import { DEFAULT_SERVICES } from "../services.ts"; // .ts: reached from scripts/seed.mts (plain Node)
 
 // ---------- raw row shapes (as D1 returns them) ----------
@@ -231,6 +235,10 @@ export const DEFAULT_SETTINGS: Settings = {
 	about: { heading: "About", body: [], facts: [], steps: [] },
 	// Until the admin saves a list, the placeholder services show (the site needs some).
 	services: DEFAULT_SERVICES,
+	cursor: "viewfinder",
+	heroText: "medium",
+	trusted: { heading: "Trusted by", items: [] },
+	googleReviewUrl: "",
 };
 
 /** Settings field -> its row key in the `settings` table. */
@@ -241,6 +249,10 @@ export const SETTING_KEYS = {
 	socials: "socials",
 	about: "about",
 	services: "services",
+	cursor: "cursor",
+	heroText: "hero_text",
+	trusted: "trusted",
+	googleReviewUrl: "google_review_url",
 } as const satisfies Record<keyof Settings, string>;
 
 const SERVICE_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -281,6 +293,27 @@ function pairs<K extends string>(v: unknown, a: K, b: K): Record<K, string>[] {
 	});
 }
 
+const LOGO_KEY_RE = /^photos\/site\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/;
+
+/** Stored "Trusted by" content -> clean items (no name, no item; a bad logo is dropped, the name stays). */
+export function parseTrusted(v: Record<string, unknown>): TrustedContent {
+	const heading = str(v.heading)?.trim() || DEFAULT_SETTINGS.trusted.heading;
+	const items = (Array.isArray(v.items) ? v.items : []).flatMap((e): TrustedItem[] => {
+		if (!isObject(e)) return [];
+		const name = str(e.name)?.trim();
+		const id = str(e.id);
+		if (!name || !id) return [];
+		const l = isObject(e.logo) ? e.logo : null;
+		const logo =
+			l && typeof l.r2Key === "string" && LOGO_KEY_RE.test(l.r2Key) && Number(l.width) > 0 && Number(l.height) > 0
+				? { r2Key: l.r2Key, width: Number(l.width), height: Number(l.height) }
+				: null;
+		const url = str(e.url)?.trim() || null;
+		return [{ id, name, url: url && /^https:\/\//.test(url) ? url : null, logo }];
+	});
+	return { heading, items };
+}
+
 export function parseSettings(rows: SettingRow[]): Settings {
 	const raw = new Map(rows.map((r) => [r.key, parseJson(r.value)]));
 	const s: Settings = structuredClone(DEFAULT_SETTINGS);
@@ -315,6 +348,18 @@ export function parseSettings(rows: SettingRow[]): Settings {
 
 	const services = raw.get("services");
 	if (Array.isArray(services)) s.services = parseServices(services);
+
+	const trusted = raw.get("trusted");
+	if (isObject(trusted)) s.trusted = parseTrusted(trusted);
+
+	const google = str(raw.get("google_review_url"));
+	if (google) s.googleReviewUrl = google;
+
+	const cursor = raw.get("cursor");
+	if ((CURSOR_STYLES as readonly unknown[]).includes(cursor)) s.cursor = cursor as CursorStyle;
+
+	const heroText = raw.get("hero_text");
+	if (isHeroTextSize(heroText)) s.heroText = heroText;
 
 	return s;
 }

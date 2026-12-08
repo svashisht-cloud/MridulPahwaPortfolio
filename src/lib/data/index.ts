@@ -9,6 +9,7 @@
 import { cache } from "react";
 import { getDb } from "./db";
 import * as q from "./queries";
+import * as r from "./reviews";
 
 /** One published project with media, plus its three related projects. */
 export const getProject = cache(async (slug: string) => q.queryProject(await getDb(), slug));
@@ -38,3 +39,12 @@ export const getSearchIndex = cache(async () => q.querySearchIndex(await getDb()
 /** Build-time params for the dynamic segments. */
 export const listProjectSlugs = cache(async () => q.queryProjectSlugs(await getDb()));
 export const listCategorySlugs = cache(async () => q.queryCategorySlugs(await getDb()));
+
+/** /reviews: every approved review. One round trip. */
+export const listReviews = cache(async () => r.queryReviews(await getDb()));
+
+/** The review page: its link (with a code; null if unknown or off) and a few projects for the thank-you. One round trip. */
+export const getReviewPage = cache(async (code: string | null) => q.queryReviewPage(await getDb(), code));
+
+export const listReviewLinkCodes = cache(async () => r.queryReviewLinkCodes(await getDb()));
+export { REVIEW_PAGE_PROJECTS } from "./queries";

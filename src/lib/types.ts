@@ -140,6 +140,75 @@ export interface AboutContent {
 }
 
 /** The `settings` table, parsed. Every key has a safe default. */
+/** A brand or venue in the "Trusted by" strip. The logo is a site asset (`photos/site/…`). */
+export interface TrustedItem {
+	id: string;
+	name: string;
+	url: string | null;
+	logo: { r2Key: string; width: number; height: number } | null;
+}
+
+export interface TrustedContent {
+	heading: string;
+	items: TrustedItem[];
+}
+
+export type ReviewStatus = "new" | "approved" | "hidden";
+
+/** The project a review is about, as the site shows it (published projects only). */
+export interface ReviewProjectRef {
+	slug: string;
+	title: string;
+	cover: ImageMedia | null;
+}
+
+/** A review as the public site shows it (approved only; never the email). */
+export interface Review {
+	id: string;
+	name: string;
+	event: string | null;
+	city: string | null;
+	rating: number | null;
+	body: string;
+	project: ReviewProjectRef | null;
+	createdAt: string;
+}
+
+/** A review in the admin: every field, any status. */
+export interface AdminReview extends Omit<Review, "project"> {
+	email: string | null;
+	status: ReviewStatus;
+	featured: boolean;
+	sortOrder: number;
+	consent: boolean;
+	source: "form" | "admin";
+	projectId: string | null;
+	projectTitle: string | null;
+	linkId: string | null;
+	updatedAt: string;
+}
+
+/** A link Mridul sends a customer: /review/<code>, optionally tied to a project. */
+export interface ReviewLink {
+	id: string;
+	code: string;
+	projectId: string | null;
+	projectTitle: string | null;
+	label: string | null;
+	active: boolean;
+	createdAt: string;
+	reviewCount: number;
+}
+
+/** The site's pointer styles (chosen in the admin). `classic` is the system cursor. */
+export const CURSOR_STYLES = ["viewfinder", "crosshair", "ring", "blob", "classic"] as const;
+export type CursorStyle = (typeof CURSOR_STYLES)[number];
+
+/** Sizes for the home hero headline (chosen in the admin's Home hero tab). */
+export const HERO_TEXT_SIZES = ["small", "medium", "large"] as const;
+export type HeroTextSize = (typeof HERO_TEXT_SIZES)[number];
+export const isHeroTextSize = (v: unknown): v is HeroTextSize => (HERO_TEXT_SIZES as readonly unknown[]).includes(v);
+
 export interface Settings {
 	whatsapp: { number: string; message: string };
 	calendlyUrl: string;
@@ -147,6 +216,12 @@ export interface Settings {
 	socials: SocialLink[];
 	about: AboutContent;
 	services: ServiceItem[];
+	cursor: CursorStyle;
+	/** The home hero headline size. */
+	heroText: HeroTextSize;
+	trusted: TrustedContent;
+	/** Where the review form's thank-you points for a Google review (optional). */
+	googleReviewUrl: string;
 }
 
 /** One entry of the client-side search index. */

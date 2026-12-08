@@ -216,6 +216,8 @@ describe("parseSettings", () => {
 					{ id: "films", name: "Films" },
 				]),
 			},
+			{ key: "cursor", value: '"ring"' },
+			{ key: "hero_text", value: '"small"' },
 		]);
 		expect(s).toEqual({
 			whatsapp: { number: "910000000000", message: "Hi" },
@@ -227,7 +229,13 @@ describe("parseSettings", () => {
 				{ id: "weddings", name: "Weddings", summary: "S", includes: ["A"], categorySlug: "wedding", mediaId: "m1", price: "From 1", hidden: true },
 				{ id: "films", name: "Films", summary: "", includes: [], categorySlug: null, mediaId: null, price: null, hidden: false },
 			],
+			cursor: "ring",
+			heroText: "small",
+			trusted: { heading: "Trusted by", items: [] },
+			googleReviewUrl: "",
 		});
+		expect(parseSettings([{ key: "cursor", value: '"laser"' }]).cursor).toBe("viewfinder");
+		expect(parseSettings([{ key: "hero_text", value: '"huge"' }]).heroText).toBe("medium");
 	});
 
 	it("falls back to defaults for missing, malformed or wrongly typed values", () => {

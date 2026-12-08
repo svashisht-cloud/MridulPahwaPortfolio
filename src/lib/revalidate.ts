@@ -53,3 +53,8 @@ export function revalidateContent(paths: string[], { layout = false }: { layout?
 	for (const p of unique) revalidatePath(p, layout ? "layout" : undefined);
 	return unique;
 }
+
+/** Pages a review change shows on: home, /reviews, and the project pages it is (or was) attached to. */
+export function pathsForReview(projectSlugs: (string | null)[]): string[] {
+	return [...new Set(["/", "/reviews", ...projectSlugs.flatMap((s) => (s ? [`/work/${s}`] : []))])];
+}

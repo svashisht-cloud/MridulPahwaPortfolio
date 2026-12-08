@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { SETTINGS_LIMITS, SOCIAL_PRESETS, slugify } from "@/lib/admin/validate";
 import { imageUrl } from "@/lib/images";
 import { whatsappUrl } from "@/lib/site-config";
-import type { AboutContent, Category, ImageMedia, ServiceItem, Settings, SocialLink } from "@/lib/types";
+import type { AboutContent, Category, CursorStyle, ImageMedia, ServiceItem, Settings, SocialLink, TrustedContent, TrustedItem } from "@/lib/types";
 import { ApiError, api } from "./api";
+import { uploadLogo } from "./logo";
 import { PhotoPicker } from "./PhotoPicker";
 
 interface Loaded {
@@ -56,6 +57,8 @@ export function SettingsEditor() {
 			<SocialsCard socials={data.settings.socials} save={save} />
 			<ServicesCard services={data.settings.services} photos={data.photos} categories={data.categories} save={save} />
 			<AboutCard about={data.settings.about} save={save} />
+			<TrustedCard trusted={data.settings.trusted} save={save} />
+			<CursorCard cursor={data.settings.cursor} save={save} />
 		</div>
 	);
 }
@@ -158,6 +161,46 @@ function move<T>(list: T[], from: number, to: number): T[] {
 	const [x] = next.splice(from, 1);
 	next.splice(to, 0, x);
 	return next;
+}
+
+// ---------- cursor ----------
+
+/** The cursor choices, each with a tiny drawing of how it looks. */
+const CURSORS: { id: CursorStyle; name: string; text: string }[] = [
+	{ id: "viewfinder", name: "Viewfinder", text: "A camera's focus frame: a circle on the pointer with corner brackets that follow. The brackets lock on over links and projects." },
+	{ id: "crosshair", name: "Crosshair", text: "Two thin lines across the screen with a coordinate readout. Shows the link's name over links and projects." },
+	{ id: "ring", name: "Dot & ring", text: "A small dot with a ring that trails it. The ring grows and shows a word over links and projects." },
+	{ id: "blob", name: "Blob", text: "One soft disc that inverts what's under it, and grows into a label over links." },
+	{ id: "classic", name: "Classic", text: "The visitor's normal arrow and hand. Buttons still lean toward the pointer." },
+];
+
+function CursorCard({ cursor, save }: { cursor: CursorStyle; save: Save }) {
+	const [value, setValue] = useState(cursor);
+	const { errors, run } = useFieldErrors();
+	return (
+		<Card
+			title="Cursor"
+			hint="How the mouse pointer looks on the public site (computers only; phones and visitors who turn off motion always get the normal one)."
+			dirty={value !== cursor}
+			onReset={() => setValue(cursor)}
+			onSave={() => run(() => save({ cursor: value }), (s) => setValue(s.cursor))}
+		>
+			<div className="admin-cursor-grid" role="radiogroup" aria-label="Cursor style">
+				{CURSORS.map((c) => (
+					<label key={c.id} className="admin-cursor-option" data-on={value === c.id ? "" : undefined}>
+						<input type="radio" name="cursor" value={c.id} checked={value === c.id} onChange={() => setValue(c.id)} />
+						<span className="admin-cursor-demo" data-style={c.id} aria-hidden="true">
+							<i />
+							<b />
+						</span>
+						<strong>{c.name}</strong>
+						<small>{c.text}</small>
+					</label>
+				))}
+			</div>
+			<Err text={errors.cursor} />
+		</Card>
+	);
 }
 
 // ---------- contact ----------
@@ -266,6 +309,84 @@ function SocialsCard({ socials, save }: { socials: SocialLink[]; save: Save }) {
 			{list.length < SETTINGS_LIMITS.socials && (
 				<button type="button" className="admin-link" onClick={() => setList([...list, { label: unused || "Instagram", url: "" }])}>
 					+ Add a link
+				</button>
+			)}
+		</Card>
+	);
+}
+
+// ---------- trusted by ----------
+
+function TrustedCard({ trusted, save }: { trusted: TrustedContent; save: Save }) {
+	const [form, setForm] = useState(trusted);
+	const [busy, setBusy] = useState<string | null>(null);
+	const [uploadError, setUploadError] = useState<string | null>(null);
+	const { errors, run } = useFieldErrors();
+	const dirty = JSON.stringify(form) !== JSON.stringify(trusted);
+	const items = form.items;
+	const setItems = (list: TrustedItem[]) => setForm({ ...form, items: list });
+	const update = (i: number, p: Partial<TrustedItem>) => setItems(items.map((x, j) => (j === i ? { ...x, ...p } : x)));
+
+	async function pickLogo(i: number, file: File | undefined) {
+		if (!file) return;
+		setUploadError(null);
+		setBusy(items[i].id);
+		try {
+			const logo = await uploadLogo(file);
+			setForm((f) => ({ ...f, items: f.items.map((x, j) => (j === i ? { ...x, logo } : x)) }));
+		} catch (err) {
+			setUploadError(err instanceof Error ? err.message : "The logo couldn't be uploaded.");
+		} finally {
+			setBusy(null);
+		}
+	}
+
+	return (
+		<Card
+			title="Trusted by"
+			hint="Brands, venues and planners you've worked with, shown under the reviews on the home page. A logo (PNG with a transparent background, or SVG) shows in one tone; without one, the name shows in type. More than 6 scroll slowly."
+			dirty={dirty}
+			onReset={() => setForm(trusted)}
+			onSave={() => run(() => save({ trusted: form }), (s) => setForm(s.trusted))}
+		>
+			<label className="admin-field">
+				<span>Heading</span>
+				<input type="text" value={form.heading} maxLength={60} onChange={(e) => setForm({ ...form, heading: e.target.value })} />
+			</label>
+			{items.length === 0 && <p className="admin-hint">Nothing yet. The strip stays hidden until you add a name.</p>}
+			{items.map((it, i) => (
+				<div className="admin-row admin-trusted-row" key={it.id}>
+					<div className="admin-trusted-logo" data-empty={!it.logo || undefined}>
+						{it.logo ? <img src={imageUrl(it.logo.r2Key, 1200)} width={it.logo.width} height={it.logo.height} alt="" /> : <span>No logo</span>}
+					</div>
+					<input type="text" placeholder="Name" aria-label="Name" value={it.name} maxLength={60} onChange={(e) => update(i, { name: e.target.value })} />
+					<input type="url" placeholder="https:// (optional)" aria-label="Link" value={it.url ?? ""} maxLength={500} onChange={(e) => update(i, { url: e.target.value || null })} />
+					<label className="admin-link admin-file">
+						{busy === it.id ? "Uploading…" : it.logo ? "Change logo" : "Upload logo"}
+						<input
+							type="file"
+							accept="image/png,image/webp,image/jpeg,image/svg+xml"
+							disabled={busy !== null}
+							onChange={(e) => {
+								void pickLogo(i, e.target.files?.[0]);
+								e.target.value = "";
+							}}
+						/>
+					</label>
+					{it.logo && (
+						<button type="button" className="admin-link" onClick={() => update(i, { logo: null })}>
+							Remove logo
+						</button>
+					)}
+					<MoveButtons index={i} count={items.length} onMove={(to) => setItems(move(items, i, to))} onRemove={() => setItems(items.filter((_, j) => j !== i))} />
+					<Err text={errors[`trusted.${i}.name`] ?? errors[`trusted.${i}.url`]} />
+				</div>
+			))}
+			{uploadError && <Err text={uploadError} />}
+			<Err text={errors.trusted} />
+			{items.length < SETTINGS_LIMITS.trusted && (
+				<button type="button" className="admin-link" onClick={() => setItems([...items, { id: crypto.randomUUID().slice(0, 8), name: "", url: null, logo: null }])}>
+					+ Add a name
 				</button>
 			)}
 		</Card>

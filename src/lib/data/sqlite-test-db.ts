@@ -6,7 +6,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
-import { SAMPLE_CATEGORIES, SAMPLE_HERO, SAMPLE_PROJECTS, SAMPLE_SETTINGS } from "../sample-data";
+import { SAMPLE_CATEGORIES, SAMPLE_HERO, SAMPLE_PROJECTS, SAMPLE_REVIEWS, SAMPLE_SETTINGS } from "../sample-data";
 import type { Db, Stmt } from "./queries";
 import { buildSeedSql } from "./seed-sql";
 
@@ -26,7 +26,7 @@ export function createTestDb({ seed = true } = {}): TestDb {
 		sqlite.exec(readFileSync(join(dir, f), "utf8"));
 	}
 	if (seed) {
-		sqlite.exec(buildSeedSql({ categories: SAMPLE_CATEGORIES, projects: SAMPLE_PROJECTS, settings: SAMPLE_SETTINGS, hero: SAMPLE_HERO }));
+		sqlite.exec(buildSeedSql({ categories: SAMPLE_CATEGORIES, projects: SAMPLE_PROJECTS, settings: SAMPLE_SETTINGS, hero: SAMPLE_HERO, reviews: SAMPLE_REVIEWS }));
 	}
 
 	const db: TestDb = {

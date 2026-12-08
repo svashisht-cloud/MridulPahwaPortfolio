@@ -7,7 +7,7 @@
  * route handler under `next dev` (buffered). The caller checks admin auth first.
  */
 import { isImageWidth, variantKey } from "../images";
-import { parseUploadKey } from "./keys";
+import { SITE_ASSETS, parseUploadKey } from "./keys";
 
 /** Workers Free/Pro reject request bodies over 100 MB anyway. */
 export const MAX_ORIGINAL_BYTES = 100 * 1024 * 1024;
@@ -95,7 +95,10 @@ export async function handleUpload(request: Request, deps: UploadDeps): Promise<
 
 	const bucket = target.bucket === "media" ? deps.media : deps.originals;
 	if (!bucket || !request.body) return Response.json({ error: "Storage isn't configured." }, { status: 503 });
-	if (!(await deps.projectExists(target.projectId))) return Response.json({ error: "Unknown project." }, { status: 404 });
+	// Photos belong to an existing project; site assets (logos) to no project.
+	if (target.projectId !== SITE_ASSETS && !(await deps.projectExists(target.projectId))) {
+		return Response.json({ error: "Unknown project." }, { status: 404 });
+	}
 
 	const body = deps.stream ? request.body : await request.arrayBuffer();
 	if (body instanceof ArrayBuffer && body.byteLength > target.maxBytes) {

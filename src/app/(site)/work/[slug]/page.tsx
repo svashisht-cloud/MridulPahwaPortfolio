@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Fragment, ViewTransition } from "react";
 import { Lightbox } from "@/components/fx/Lightbox";
 import { MediaImage } from "@/components/MediaImage";
+import { ReviewCard } from "@/components/ReviewQuote";
 import { YouTubeFacade } from "@/components/YouTubeFacade";
 import { PAIR_SIZES, imageUrl } from "@/lib/images";
 import { CAP_IMAGE_HEIGHT, PAIR_MAX_LOOKAHEAD, PAIR_PORTRAITS, PORTRAIT_MAX_RATIO } from "@/lib/layout-config";
@@ -36,7 +37,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function ProjectPage({ params }: Props) {
 	const data = await getProject((await params).slug);
 	if (!data) notFound();
-	const { project, related } = data;
+	const { project, related, reviews } = data;
 	const images = project.media.filter((m): m is ImageMedia => m.kind === "image");
 	const firstImageId = images[0]?.id;
 	// The first photo is where the card's cover lands (a shared view transition from /work).
@@ -99,6 +100,19 @@ export default async function ProjectPage({ params }: Props) {
 					</ul>
 				)}
 			</footer>
+
+			{reviews.length > 0 && (
+				<section className="project-reviews" aria-labelledby="project-reviews-h">
+					<h2 id="project-reviews-h" className="project-reviews__heading">
+						What they said
+					</h2>
+					<div className="project-reviews__list">
+						{reviews.map((r) => (
+							<ReviewCard key={r.id} review={r} showProject={false} />
+						))}
+					</div>
+				</section>
+			)}
 
 			{related.length > 0 && (
 				<nav aria-label="More projects" className="border-t border-line pt-8 pb-24">

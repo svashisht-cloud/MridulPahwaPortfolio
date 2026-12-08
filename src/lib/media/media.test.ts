@@ -143,5 +143,8 @@ describe("handleUpload", () => {
 			{ bucket: "originals", key: KEY, type: "image/jpeg" },
 		]);
 		expect((await handleUpload(req(KEY.replace("p1", "p2"), "1200"), deps)).status).toBe(404);
+		// Site assets (logos) need no project row.
+		expect((await handleUpload(req(KEY.replace("p1", "site"), "1200"), deps)).status).toBe(200);
+		expect(puts.at(-1)).toEqual({ bucket: "media", key: `1200/${KEY.replace("p1", "site")}`, type: "image/webp" });
 	});
 });

@@ -6,6 +6,7 @@
  */
 import manifest from "./sample-manifest.json" with { type: "json" };
 import { DEFAULT_SERVICES } from "./services.ts"; // .ts: scripts/seed.mts runs this file in plain Node
+import type { SeedReview } from "./data/seed-sql";
 import type { Category, Credit, ImageMedia, Media, Project, ProjectWithMedia, Settings, YouTubeMedia } from "./types";
 
 type ManifestKey = keyof typeof manifest;
@@ -189,9 +190,9 @@ export const SAMPLE_SETTINGS: Settings = {
 		message: "Hi Mridul, I found your portfolio and would like to talk about a shoot.",
 	},
 	calendlyUrl: "https://calendly.com/your-handle/intro-call",
-	contactEmail: "hello@example.com",
+	contactEmail: "mridulpahwa2001@gmail.com",
 	socials: [
-		{ label: "Instagram", url: "https://instagram.com/" },
+		{ label: "Instagram", url: "https://www.instagram.com/mypixeldiaryyy" },
 		{ label: "YouTube", url: "https://youtube.com/" },
 	],
 	about: {
@@ -213,6 +214,22 @@ export const SAMPLE_SETTINGS: Settings = {
 		],
 	},
 	services: DEFAULT_SERVICES,
+	cursor: "viewfinder",
+	heroText: "medium",
+	// PLACEHOLDER names so the strip can be seen; Mridul replaces them in Site settings.
+	trusted: {
+		heading: "Trusted by",
+		items: [
+			{ id: "t-1", name: "The Grand Ballroom", url: null, logo: null },
+			{ id: "t-2", name: "Vogue India", url: null, logo: null },
+			{ id: "t-3", name: "Pearson Convention", url: null, logo: null },
+			{ id: "t-4", name: "Fairmont", url: null, logo: null },
+			{ id: "t-5", name: "Bride Magazine", url: null, logo: null },
+			{ id: "t-6", name: "Taj Hotels", url: null, logo: null },
+			{ id: "t-7", name: "Planner Co.", url: null, logo: null },
+		],
+	},
+	googleReviewUrl: "",
 };
 
 /**
@@ -227,3 +244,31 @@ export const SAMPLE_HERO: string[] = (["img-8813", "img-1739", "img-2065"] as co
 	if (!m) throw new Error(`Sample hero photo ${key} is not in a published sample project`);
 	return m.id;
 });
+
+/** PLACEHOLDER reviews, so the home section and project pages can be seen locally. Real ones come from the review form. */
+export const SAMPLE_REVIEWS: SeedReview[] = [
+	{
+		id: "sample-review-1",
+		name: "Placeholder: Aanya & Kabir",
+		event: "Wedding",
+		city: "Toronto",
+		rating: 5,
+		body: "Placeholder review. Mridul was calm on a chaotic day and somehow everywhere at once. Our gallery made our parents cry all over again.",
+		projectId: "sample-late-summer-light",
+		featured: true,
+		sortOrder: 1,
+		createdAt: "2026-10-02T12:00:00.000Z",
+	},
+	{
+		id: "sample-review-2",
+		name: "Placeholder: Riya S.",
+		event: "Event",
+		city: "Mississauga",
+		rating: 5,
+		body: "Placeholder review. We barely noticed the camera, and every candid moment we hoped for is in there, plus ones we never saw happen.",
+		projectId: "sample-the-gathering",
+		featured: true,
+		sortOrder: 2,
+		createdAt: "2026-11-14T12:00:00.000Z",
+	},
+];

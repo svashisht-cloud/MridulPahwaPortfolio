@@ -1,5 +1,6 @@
 import { AdminPill } from "@/components/AdminPill";
 import { BackToTop } from "@/components/BackToTop";
+import { HoverLetters } from "@/components/fx/HoverLetters";
 import { PointerFx } from "@/components/fx/PointerFx";
 import { SiteFooter } from "@/components/SiteFooter";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -19,7 +20,8 @@ export async function SiteChrome({ children }: { children: React.ReactNode }) {
 			<SiteFooter settings={settings} />
 			<BackToTop />
 			<AdminPill />
-			<PointerFx />
+			<PointerFx style={settings.cursor} />
+			<HoverLetters />
 		</SmoothScroll>
 	);
 }

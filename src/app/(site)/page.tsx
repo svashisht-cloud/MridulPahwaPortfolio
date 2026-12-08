@@ -4,37 +4,44 @@ import { AboutTeaser } from "@/components/home/AboutTeaser";
 import { FeaturedProjects } from "@/components/home/FeaturedProjects";
 import { HomeCta } from "@/components/home/HomeCta";
 import { HomeIntro } from "@/components/home/HomeIntro";
+import { HomeReviews } from "@/components/home/HomeReviews";
 import { HomeStrip } from "@/components/home/HomeStrip";
 import { PartnerSection } from "@/components/home/PartnerSection";
 import { StackHeights } from "@/components/home/StackHeights";
+import { StackSnap } from "@/components/home/StackSnap";
 import { STACK_SCRIPT, StackSection } from "@/components/home/StackSection";
 import { getHome, getSettings } from "@/lib/data";
 import { serviceLinks } from "@/lib/services";
 
 /**
  * Home, as a pitch: hero, then "what I do" (with the services marquee on
- * top), featured projects, a film strip to drag through, partner up, "it's me" and the closing call to
+ * top), featured projects, a film strip to drag through, partner up, kind words (reviews and "trusted by"), "it's me" and the closing call to
  * action. The sections are a card stack: each slides up over the one before
  * while that one drifts up and dims (`.stack` in globals.css).
  */
 export default async function HomePage() {
 	// getSettings() shares the layout's chrome query: no extra round trip.
-	const [{ slides, hero, strip }, settings] = await Promise.all([getHome(), getSettings()]);
+	const [{ slides, hero, strip, reviews }, settings] = await Promise.all([getHome(), getSettings()]);
 	// Layers are numbered in page order (their scroll timelines depend on it).
 	let n = 0;
+	const marquee = <Marquee id="what-i-shoot" items={serviceLinks(settings.services)} label="What I shoot" />;
 
 	return (
 		<div className="stack">
 			<StackHeights />
+			<StackSnap />
 			<StackSection index={++n} tone="hero">
-				<HomeHero panels={hero} />
+				<HomeHero panels={hero} textSize={settings.heroText} />
 			</StackSection>
-			<StackSection index={++n} tone="paper" aria-label="What I do">
-				<Marquee id="what-i-shoot" items={serviceLinks(settings.services)} label="What I shoot" />
+			<StackSection index={++n} tone="paper" aria-label="What I do" id="what-i-do">
 				<HomeIntro />
+				{/* With nothing featured, the services band stays under the intro. */}
+				{slides.length === 0 && marquee}
 			</StackSection>
 			{slides.length > 0 && (
 				<StackSection index={++n} tone="alt" aria-label="Featured projects">
+					{/* At the top of Featured: it slides in with the section, so nothing covers it. */}
+					{marquee}
 					<FeaturedProjects projects={slides} />
 				</StackSection>
 			)}
@@ -46,6 +53,11 @@ export default async function HomePage() {
 			<StackSection index={++n} tone="sunset" aria-label="Work together">
 				<PartnerSection />
 			</StackSection>
+			{(reviews.length > 0 || settings.trusted.items.length > 0) && (
+				<StackSection index={++n} tone="paper" aria-label="Kind words">
+					<HomeReviews reviews={reviews} trusted={settings.trusted} />
+				</StackSection>
+			)}
 			<StackSection index={++n} tone="alt" aria-label="About me">
 				<AboutTeaser />
 			</StackSection>

@@ -2,7 +2,7 @@
  * Admin input -> clean values. Pure and shared by the admin UI (to show errors
  * early) and the API (the real check). Unknown fields are ignored.
  */
-import type { Credit, MediaLayout, ProjectStatus, Settings } from "../types";
+import { CURSOR_STYLES, isHeroTextSize, type CursorStyle, type Credit, type MediaLayout, type ProjectStatus, type Settings } from "../types";
 
 export type Errors = Record<string, string>;
 
@@ -10,6 +10,8 @@ const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+/** Site assets (logos): uploaded under `photos/site/<uuid>.<webp|jpg>`, no media row. */
+export const SITE_ASSET_KEY_RE = /^photos\/site\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(webp|jpg)$/;
 
 /** "Late Summer Light!" -> "late-summer-light". Accents are dropped, not lost: é -> e. */
 export function slugify(text: string): string {
@@ -194,9 +196,10 @@ export const SETTINGS_LIMITS = {
 	paragraphs: 8,
 	facts: 4,
 	steps: 4,
+	trusted: 16,
 } as const;
 
-export type SettingsPatch = Partial<Pick<Settings, "whatsapp" | "calendlyUrl" | "contactEmail" | "socials" | "services" | "about">>;
+export type SettingsPatch = Partial<Pick<Settings, "whatsapp" | "calendlyUrl" | "contactEmail" | "socials" | "services" | "about" | "cursor" | "heroText" | "trusted" | "googleReviewUrl">>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -316,6 +319,50 @@ export function parseSettingsPatch(raw: unknown): { data: SettingsPatch; errors:
 			facts: pairList(a.facts, SETTINGS_LIMITS.facts, "value", "label", 20, 60),
 			steps: pairList(a.steps, SETTINGS_LIMITS.steps, "title", "text", 60, 400),
 		};
+	}
+
+	if (raw.googleReviewUrl !== undefined) {
+		const url = plain(raw.googleReviewUrl, 500) ?? "";
+		if (url && !isHttpsUrl(url)) errors.googleReviewUrl = "Use a full link starting with https://";
+		data.googleReviewUrl = url;
+	}
+
+	if (raw.trusted !== undefined) {
+		const t = isObject(raw.trusted) ? raw.trusted : {};
+		const items = Array.isArray(t.items) ? t.items : [];
+		if (items.length > SETTINGS_LIMITS.trusted) errors.trusted = `At most ${SETTINGS_LIMITS.trusted} names.`;
+		else {
+			const ids = new Set<string>();
+			data.trusted = {
+				heading: plain(t.heading, 60) || "Trusted by",
+				items: items.map((e, i) => {
+					const o = isObject(e) ? e : {};
+					const name = plain(o.name, 60) ?? "";
+					if (!name) errors[`trusted.${i}.name`] = "Add the brand or venue name.";
+					const url = plain(o.url, 500) ?? "";
+					if (url && !isHttpsUrl(url)) errors[`trusted.${i}.url`] = "Use a full link starting with https://";
+					let id = typeof o.id === "string" && ID_RE.test(o.id) && !ids.has(o.id) ? o.id : `t-${i + 1}`;
+					for (let n = 2; ids.has(id); n++) id = `t-${i + 1}-${n}`;
+					ids.add(id);
+					const l = isObject(o.logo) ? o.logo : null;
+					const logo =
+						l && typeof l.r2Key === "string" && SITE_ASSET_KEY_RE.test(l.r2Key) && Number(l.width) > 0 && Number(l.height) > 0
+							? { r2Key: l.r2Key, width: Math.round(Number(l.width)), height: Math.round(Number(l.height)) }
+							: null;
+					return { id, name, url: url || null, logo };
+				}),
+			};
+		}
+	}
+
+	if (raw.cursor !== undefined) {
+		if ((CURSOR_STYLES as readonly unknown[]).includes(raw.cursor)) data.cursor = raw.cursor as CursorStyle;
+		else errors.cursor = "Pick one of the cursor styles.";
+	}
+
+	if (raw.heroText !== undefined) {
+		if (isHeroTextSize(raw.heroText)) data.heroText = raw.heroText;
+		else errors.heroText = "Pick small, medium or large.";
 	}
 
 	return { data, errors };

@@ -6,6 +6,7 @@
  */
 import { PORTRAIT_MAX_RATIO } from "../layout-config";
 import type {
+	Review,
 	CategoryWithProjects,
 	HeroPanel,
 	ImageMedia,
@@ -30,6 +31,7 @@ import {
 	type SettingRow,
 } from "./mappers";
 import { pickRelated, type RelatedEntry } from "./related";
+import { homeReviewsStatement, projectReviewsStatement, reviewLinkStatement, rowToReviewLinkPage, rowsToReviews, type ReviewLinkPage } from "./reviews";
 
 /** The subset of D1's API used here (lets tests plug in another SQLite). */
 export interface Db {
@@ -107,6 +109,23 @@ export async function queryProjectCards(db: Db): Promise<ProjectCard[]> {
 	return withPeek(cardRes.results as ProjectCardRow[], peekRes.results as MediaRow[]);
 }
 
+/** How many projects the review page's thank-you suggests. */
+export const REVIEW_PAGE_PROJECTS = 3;
+
+/**
+ * The review page in one round trip: the link (when there is a code; null if
+ * unknown or switched off) and the first few published projects, for the
+ * thank-you's "see the work".
+ */
+export async function queryReviewPage(db: Db, code: string | null): Promise<{ link: ReviewLinkPage | null; projects: ProjectCard[] }> {
+	const cards = db.prepare(`${CARD_SELECT} WHERE ${PUBLISHED} ORDER BY p.sort_order, p.id LIMIT ${REVIEW_PAGE_PROJECTS + 1}`);
+	const [cardRes, linkRes] = await db.batch(code ? [cards, reviewLinkStatement(db, code)] : [cards]);
+	return {
+		link: linkRes ? rowToReviewLinkPage(linkRes.results[0] as Parameters<typeof rowToReviewLinkPage>[0]) : null,
+		projects: withPeek(cardRes.results as ProjectCardRow[], []),
+	};
+}
+
 /** Home slides: featured, published projects in home order, only those with a cover photo. */
 const HOME_ORDER = "p.home_order IS NULL, p.home_order, p.sort_order, p.id";
 
@@ -125,8 +144,8 @@ export const STRIP_MAX = 12;
  * the first featured projects (portraits suit tall panels), else its cover,
  * with the third in the middle.
  */
-export async function queryHome(db: Db): Promise<{ slides: ProjectCard[]; hero: HeroPanel[]; strip: StripFrame[] }> {
-	const [slideRes, portraitRes, chosenRes, stripRes] = await db.batch([
+export async function queryHome(db: Db): Promise<{ slides: ProjectCard[]; hero: HeroPanel[]; strip: StripFrame[]; reviews: Review[] }> {
+	const [slideRes, portraitRes, chosenRes, stripRes, reviewRes] = await db.batch([
 		db.prepare(`${CARD_SELECT} WHERE ${PUBLISHED} AND p.featured = 1 ORDER BY ${HOME_ORDER}`),
 		db
 			.prepare(
@@ -153,7 +172,9 @@ export async function queryHome(db: Db): Promise<{ slides: ProjectCard[]; hero: 
 			 ) WHERE rn <= ${STRIP_PER_PROJECT}
 			 ORDER BY rn, o_home IS NULL, o_home, o_sort, project_id LIMIT ${STRIP_MAX}`,
 		),
+		homeReviewsStatement(db),
 	]);
+	const reviews = rowsToReviews(reviewRes.results);
 	const slides = (slideRes.results as ProjectCardRow[]).map(rowToProjectCard).filter((c) => c.cover);
 	const strip: StripFrame[] = [];
 	for (const r of stripRes.results as (MediaRow & { p_slug: string; p_title: string })[]) {
@@ -166,7 +187,7 @@ export async function queryHome(db: Db): Promise<{ slides: ProjectCard[]; hero: 
 		const m = rowToMedia(r);
 		if (m?.kind === "image") chosen.push({ project: { slug: r.p_slug, title: r.p_title }, image: m });
 	}
-	if (chosen.length > 0) return { slides, hero: chosen, strip };
+	if (chosen.length > 0) return { slides, hero: chosen, strip, reviews };
 
 	const firstPortrait = new Map<string, ImageMedia>();
 	for (const r of portraitRes.results as MediaRow[]) {
@@ -178,7 +199,7 @@ export async function queryHome(db: Db): Promise<{ slides: ProjectCard[]; hero: 
 		image: firstPortrait.get(s.id) ?? s.cover!,
 	}));
 	// Three: put the third in the middle (behind the headline).
-	return { slides, hero: auto.length === 3 ? [auto[0], auto[2], auto[1]] : auto, strip };
+	return { slides, hero: auto.length === 3 ? [auto[0], auto[2], auto[1]] : auto, strip, reviews };
 }
 
 /** Featured slides only (see queryHome). */
@@ -190,8 +211,8 @@ export async function queryHomeSlides(db: Db): Promise<ProjectCard[]> {
 export async function queryProject(
 	db: Db,
 	slug: string,
-): Promise<{ project: ProjectWithMedia; related: RelatedEntry[] } | null> {
-	const [projectRes, mediaRes, listRes] = await db.batch([
+): Promise<{ project: ProjectWithMedia; related: RelatedEntry[]; reviews: Review[] } | null> {
+	const [projectRes, mediaRes, listRes, reviewRes] = await db.batch([
 		db.prepare(`${PROJECT_SELECT} WHERE p.slug = ?1 AND ${PUBLISHED}`).bind(slug),
 		db
 			.prepare(
@@ -200,11 +221,12 @@ export async function queryProject(
 			)
 			.bind(slug),
 		db.prepare(`SELECT p.id, p.slug, p.title FROM projects p WHERE ${PUBLISHED} ORDER BY p.sort_order, p.id`),
+		projectReviewsStatement(db, slug),
 	]);
 	const row = (projectRes.results as ProjectRow[])[0];
 	if (!row) return null;
 	const project: ProjectWithMedia = { ...rowToProject(row), media: rowsToMedia(mediaRes.results as MediaRow[]) };
-	return { project, related: pickRelated(listRes.results as RelatedEntry[], slug) };
+	return { project, related: pickRelated(listRes.results as RelatedEntry[], slug), reviews: rowsToReviews(reviewRes.results) };
 }
 
 /** The three statements behind queryCategories(), so other batches can include them. */

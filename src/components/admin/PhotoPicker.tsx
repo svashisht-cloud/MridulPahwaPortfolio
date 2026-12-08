@@ -10,7 +10,14 @@ import { api } from "./api";
  * Pick any uploaded photo (newest first, 60 at a time) in a <dialog>. Photos
  * from draft projects can be picked but only show on the site once published.
  */
-export function PhotoPicker({ open, onPick, onClose }: { open: boolean; onPick: (m: ImageMedia) => void; onClose: () => void }) {
+export function PhotoPicker({
+	open,
+	title = "Choose a photo",
+	onPick,
+	onClose,
+}: {
+	open: boolean;
+	title?: string; onPick: (m: ImageMedia, photo: AdminPhoto) => void; onClose: () => void }) {
 	const ref = useRef<HTMLDialogElement>(null);
 	const [photos, setPhotos] = useState<AdminPhoto[]>([]);
 	const [hasMore, setHasMore] = useState(false);
@@ -51,7 +58,7 @@ export function PhotoPicker({ open, onPick, onClose }: { open: boolean; onPick: 
 			}}
 		>
 			<div className="admin-row admin-picker-head">
-				<h2>Choose a photo</h2>
+				<h2>{title}</h2>
 				<button type="button" className="admin-link" onClick={onClose}>
 					Close
 				</button>
@@ -62,9 +69,11 @@ export function PhotoPicker({ open, onPick, onClose }: { open: boolean; onPick: 
 				</p>
 			)}
 			<ul className="admin-picker-grid">
-				{photos.map(({ media, projectTitle, published }) => (
+				{photos.map((photo) => {
+					const { media, projectTitle, published } = photo;
+					return (
 					<li key={media.id}>
-						<button type="button" onClick={() => onPick(media)} title={projectTitle}>
+						<button type="button" onClick={() => onPick(media, photo)} title={projectTitle}>
 							<img src={imageUrl(media.r2Key, 1200)} width={media.width} height={media.height} alt={media.alt ?? ""} loading="lazy" />
 							<span>
 								{projectTitle}
@@ -72,7 +81,8 @@ export function PhotoPicker({ open, onPick, onClose }: { open: boolean; onPick: 
 							</span>
 						</button>
 					</li>
-				))}
+					);
+				})}
 			</ul>
 			{loading && <p className="admin-loading">Loading…</p>}
 			{!loading && photos.length === 0 && !error && <p className="admin-empty">No photos yet. Upload some to a project first.</p>}

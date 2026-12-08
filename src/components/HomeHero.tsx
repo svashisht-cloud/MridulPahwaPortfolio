@@ -1,20 +1,21 @@
 import Link from "next/link";
 import { HERO_SIZES } from "@/lib/images";
 import { HERO_HEADLINE } from "@/lib/site-config";
-import type { HeroPanel } from "@/lib/types";
+import type { HeroPanel, HeroTextSize } from "@/lib/types";
+import { SplitLetters } from "./fx/SplitLetters";
 import { MediaImage } from "./MediaImage";
 import { ScrollCue } from "./ScrollCue";
 
 /**
  * Home hero: up to three photos side by side (one per leading featured
  * project) under a large headline. Below 768px the photos share one panel and
- * crossfade (pure CSS).
+ * crossfade (pure CSS). The headline size (`data-text`) is chosen in the admin.
  * Panels come in display order (see queryHome).
  */
-export function HomeHero({ panels }: { panels: HeroPanel[] }) {
+export function HomeHero({ panels, textSize = "medium" }: { panels: HeroPanel[]; textSize?: HeroTextSize }) {
 	if (panels.length === 0) return null;
 	return (
-		<section className="home-hero" data-count={panels.length}>
+		<section className="home-hero" data-count={panels.length} data-text={textSize}>
 			<div className="home-hero__panels">
 				{panels.map(({ project, image }, i) => (
 					<Link
@@ -33,11 +34,11 @@ export function HomeHero({ panels }: { panels: HeroPanel[] }) {
 			<h1 className="home-hero__headline">
 				{HERO_HEADLINE.map((line, i) => (
 					<span key={line} className={i === 0 ? "home-hero__accent" : undefined}>
-						{line}
+						<SplitLetters text={line} />
 					</span>
 				))}
 			</h1>
-			<ScrollCue target="#what-i-shoot" />
+			<ScrollCue target="#what-i-do" />
 		</section>
 	);
 }

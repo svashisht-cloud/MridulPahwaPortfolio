@@ -1,3 +1,4 @@
+import { SplitLetters } from "@/components/fx/SplitLetters";
 import type { Metadata } from "next";
 import { PillButton } from "@/components/home/PillButton";
 import { ServicesList, type ServiceRow } from "@/components/ServicesList";
@@ -35,7 +36,9 @@ export default async function ServicesPage() {
 		<div className="services">
 			<header className="services__head">
 				<p className="home-kicker">What I shoot</p>
-				<h1 className="home-headline">Services</h1>
+				<h1 className="home-headline">
+					<SplitLetters text="Services" />
+				</h1>
 				<p className="home-lede">
 					Every story is different, so every booking is shaped around you. Tap a service to see what&apos;s included; if you have something
 					else in mind, just ask.

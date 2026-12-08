@@ -72,7 +72,7 @@ export default async function AboutPage() {
 			{about.steps.length > 0 && (
 				<section className="about-steps">
 					<h2 className="about-section-title">
-						How I <span className="brush">work</span>
+						<BrushText text="How I *work*" />
 					</h2>
 					<ol className="about-steps__list">
 						{about.steps.map((s, i) => (
@@ -89,7 +89,7 @@ export default async function AboutPage() {
 			{polaroids.length > 0 && (
 				<section className="about-pile">
 					<h2 className="about-section-title">
-						A few <span className="brush">favourites</span>
+						<BrushText text="A few *favourites*" />
 					</h2>
 					<PolaroidPile items={polaroids} />
 				</section>

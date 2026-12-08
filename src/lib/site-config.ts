@@ -21,7 +21,7 @@ export const NAV = [
 ] as const;
 
 /** Home hero headline, one entry per line; the first line is in the accent colour. Placeholder copy. */
-export const HERO_HEADLINE = ["Moments worth", "remembering."] as const;
+export const HERO_HEADLINE = ["Timeless visuals for", "extraordinary moments."] as const;
 
 
 /**
@@ -37,6 +37,7 @@ export const HOME_INTRO = {
 
 export const HOME_FEATURED = {
 	heading: "Featured projects",
+	lede: "A handful of recent stories, from quiet wedding mornings to loud nights under stage lights. Every one is shot the same way: stay close, stay unobtrusive, and keep the moments that make the day yours. Open one to see the full set.",
 	cta: { label: "View all projects", href: "/work" },
 	/** How many featured projects the home page shows. */
 	max: 4,

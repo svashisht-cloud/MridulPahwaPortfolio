@@ -10,6 +10,12 @@ import { isImageWidth, type ImageWidth } from "../images";
 /** Any key we are willing to serve: `photos/<segment>/<file>`, no dot-segments. */
 const SERVABLE_KEY = /^photos\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/;
 
+/**
+ * Site assets (the "Trusted by" logos) live under `photos/site/…`: uploaded
+ * like photos but with no project or media row. No project may use this id.
+ */
+export const SITE_ASSETS = "site";
+
 /** Keys the admin may create. */
 const UPLOAD_KEY = /^photos\/([A-Za-z0-9_-]{1,64})\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.(webp|jpg)$/;
 

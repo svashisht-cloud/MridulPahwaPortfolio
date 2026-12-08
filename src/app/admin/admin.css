@@ -588,3 +588,448 @@
 .admin-picker-grid button:focus-visible img {
 	outline-color: #111;
 }
+
+/* Home hero editor: the real .home-hero (globals.css) at this window's full size,
+ * scaled down by --hero-scale (set by HeroPreview). The editor's own labels and
+ * buttons divide their sizes by the scale so they stay readable. */
+.admin-hero-preview {
+	position: relative;
+	overflow: hidden;
+	border-radius: 6px;
+	margin-bottom: 18px;
+	aspect-ratio: 16 / 9; /* until measured */
+}
+.admin-hero-preview[style*="height"] {
+	aspect-ratio: auto;
+}
+.admin-hero-stage {
+	position: absolute;
+	top: 0;
+	left: 0;
+	width: 100vw;
+	transform: scale(var(--hero-scale, 0.5));
+	transform-origin: 0 0;
+}
+/* Show the finished state at once: no zoom-in or headline fade in the editor. */
+.admin-hero-stage .home-hero__img,
+.admin-hero-stage .home-hero__headline > span {
+	animation: none;
+	opacity: 1;
+	transform: none;
+}
+.admin-hero-slot {
+	background: #1b1a19;
+}
+.admin-hero-slot[data-empty] {
+	border: calc(2px / var(--hero-scale, 0.5)) dashed rgb(255 255 255 / 0.25);
+}
+.admin-hero-add {
+	position: relative;
+	z-index: 2;
+	display: grid;
+	/* Low in the slot: the middle belongs to the headline. */
+	place-content: end center;
+	padding-bottom: calc(28px / var(--hero-scale, 0.5));
+	gap: calc(6px / var(--hero-scale, 0.5));
+	width: 100%;
+	height: 100%;
+	color: rgb(255 255 255 / 0.75);
+	font-size: calc(13px / var(--hero-scale, 0.5));
+	pointer-events: auto;
+}
+.admin-hero-add span {
+	font-size: calc(34px / var(--hero-scale, 0.5));
+	line-height: 1;
+}
+.admin-hero-add:hover {
+	color: #fff;
+	background: rgb(255 255 255 / 0.06);
+}
+.admin-hero-slot-name {
+	position: absolute;
+	left: calc(8px / var(--hero-scale, 0.5));
+	top: calc(8px / var(--hero-scale, 0.5));
+	z-index: 3;
+	padding: calc(2px / var(--hero-scale, 0.5)) calc(7px / var(--hero-scale, 0.5));
+	border-radius: 99em;
+	background: rgb(0 0 0 / 0.55);
+	color: #fff;
+	font-size: calc(11px / var(--hero-scale, 0.5));
+	font-weight: 600;
+	letter-spacing: 0.04em;
+}
+/* Headline size: a three-way segmented switch above the preview. */
+.admin-hero-size {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 12px;
+	font-weight: 600;
+	font-size: 14px;
+}
+.admin-segmented {
+	display: inline-flex;
+	padding: 3px;
+	border: 1px solid var(--admin-line);
+	border-radius: 99px;
+	background: var(--admin-soft);
+}
+.admin-segmented label {
+	position: relative;
+	cursor: pointer;
+}
+.admin-segmented input {
+	position: absolute;
+	opacity: 0;
+	pointer-events: none;
+}
+.admin-segmented span {
+	display: block;
+	padding: 5px 14px;
+	border-radius: 99px;
+	font-weight: 500;
+	font-size: 13px;
+	color: #555;
+}
+.admin-segmented input:checked + span {
+	background: var(--admin-accent);
+	color: #fff;
+}
+.admin-segmented input:focus-visible + span {
+	outline: 2px solid var(--admin-accent);
+	outline-offset: 2px;
+}
+.admin-hero-controls {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 14px;
+	margin: 0 0 16px;
+	padding: 0;
+	list-style: none;
+}
+.admin-hero-controls li {
+	display: grid;
+	gap: 6px;
+	align-content: start;
+	padding: 12px;
+	border: 1px solid var(--admin-line, #e5e5e5);
+	border-radius: 6px;
+}
+
+/* The viewfinder preview: circle (i) inside corner brackets (b, drawn with gradients). */
+.admin-cursor-demo[data-style="viewfinder"] i {
+	width: 20px;
+	height: 20px;
+	border: 1.5px solid #fff;
+	border-radius: 50%;
+	transform: translate(-50%, -50%);
+}
+.admin-cursor-demo[data-style="viewfinder"] b {
+	--c: #fff;
+	width: 58px;
+	height: 44px;
+	transform: translate(-50%, -50%);
+	background:
+		linear-gradient(var(--c), var(--c)) top left / 10px 1.5px no-repeat,
+		linear-gradient(var(--c), var(--c)) top left / 1.5px 8px no-repeat,
+		linear-gradient(var(--c), var(--c)) top right / 10px 1.5px no-repeat,
+		linear-gradient(var(--c), var(--c)) top right / 1.5px 8px no-repeat,
+		linear-gradient(var(--c), var(--c)) bottom left / 10px 1.5px no-repeat,
+		linear-gradient(var(--c), var(--c)) bottom left / 1.5px 8px no-repeat,
+		linear-gradient(var(--c), var(--c)) bottom right / 10px 1.5px no-repeat,
+		linear-gradient(var(--c), var(--c)) bottom right / 1.5px 8px no-repeat;
+}
+
+/* Cursor choices: radio cards, each with a tiny drawing of the cursor. */
+.admin-cursor-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+	gap: 12px;
+}
+.admin-cursor-option {
+	position: relative;
+	display: grid;
+	gap: 6px;
+	align-content: start;
+	padding: 12px;
+	border: 1.5px solid var(--admin-line, #e5e5e5);
+	border-radius: 8px;
+	cursor: pointer;
+}
+.admin-cursor-option[data-on] {
+	border-color: #111;
+	box-shadow: 0 0 0 1px #111;
+}
+.admin-cursor-option input {
+	position: absolute;
+	top: 12px;
+	right: 12px;
+}
+.admin-cursor-option small {
+	color: #666;
+	font-size: 12px;
+	line-height: 1.45;
+}
+.admin-cursor-demo {
+	position: relative;
+	display: block;
+	height: 86px;
+	border-radius: 6px;
+	background: linear-gradient(120deg, #2a2522, #6b5b4f 55%, #e9e2d6);
+	overflow: hidden;
+}
+.admin-cursor-demo i,
+.admin-cursor-demo b {
+	position: absolute;
+	left: 58%;
+	top: 50%;
+	display: block;
+	mix-blend-mode: difference;
+}
+.admin-cursor-demo[data-style="crosshair"] i {
+	left: 0;
+	right: 0;
+	height: 1px;
+	background: rgb(255 255 255 / 0.7);
+}
+.admin-cursor-demo[data-style="crosshair"] b {
+	top: 0;
+	bottom: 0;
+	width: 1px;
+	background: rgb(255 255 255 / 0.7);
+}
+.admin-cursor-demo[data-style="ring"] i {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: #fff;
+	transform: translate(-50%, -50%);
+}
+.admin-cursor-demo[data-style="ring"] b {
+	width: 34px;
+	height: 34px;
+	border: 1.5px solid #fff;
+	border-radius: 50%;
+	transform: translate(-80%, -60%);
+}
+.admin-cursor-demo[data-style="blob"] i {
+	width: 26px;
+	height: 26px;
+	border-radius: 50%;
+	background: #fff;
+	transform: translate(-50%, -50%);
+}
+.admin-cursor-demo[data-style="classic"] i {
+	width: 16px;
+	height: 24px;
+	background: #fff;
+	/* The classic arrow: tip at the top left, with a tail. */
+	clip-path: polygon(0 0, 0 78%, 28% 60%, 48% 100%, 64% 93%, 45% 55%, 88% 55%);
+	transform: translate(-30%, -40%);
+	mix-blend-mode: normal;
+}
+
+/* ---------- Reviews ---------- */
+.admin-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+.admin-chip {
+	padding: 6px 12px;
+	border: 1px solid var(--admin-line);
+	border-radius: 999px;
+	background: #fff;
+	font-size: 13px;
+}
+.admin-chip span {
+	margin-left: 4px;
+	color: #6b6b6b;
+}
+.admin-chip[aria-selected="true"] {
+	background: var(--admin-accent);
+	border-color: var(--admin-accent);
+	color: #fff;
+}
+.admin-chip[aria-selected="true"] span {
+	color: rgb(255 255 255 / 0.7);
+}
+.admin-review-list {
+	display: grid;
+	gap: 12px;
+	margin-top: 16px;
+	list-style: none;
+	padding: 0;
+}
+.admin-review {
+	display: grid;
+	gap: 8px;
+	padding: 16px;
+	border: 1px solid var(--admin-line);
+	border-left: 4px solid #d0d0d0;
+	border-radius: 8px;
+	background: #fff;
+}
+.admin-review[data-status="new"] {
+	border-left-color: #c58a1d;
+	background: #fffcf5;
+}
+.admin-review[data-status="approved"] {
+	border-left-color: var(--admin-ok);
+}
+.admin-review[data-status="hidden"] {
+	opacity: 0.7;
+}
+.admin-review-head {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+}
+.admin-review .admin-badge {
+	position: static;
+	background: #eee;
+	color: #111;
+}
+.admin-review .admin-badge[data-status="new"] {
+	background: #fde7b8;
+}
+.admin-review .admin-badge[data-status="approved"] {
+	background: #d1f0df;
+}
+.admin-stars {
+	color: #b7832f;
+	letter-spacing: 1px;
+}
+.admin-stars span {
+	color: #ddd;
+}
+.admin-review-body {
+	white-space: pre-line;
+}
+.admin-review-by a {
+	text-decoration: underline;
+}
+.admin-review-warn {
+	color: var(--admin-danger);
+	font-size: 13px;
+}
+.admin-review-project {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+.admin-review-project select {
+	max-width: 220px;
+}
+.admin-review-form {
+	margin-top: 16px;
+	padding: 16px;
+	border: 1px dashed var(--admin-line);
+	border-radius: 8px;
+}
+.admin-review-form .admin-row > .admin-field {
+	flex: 1 1 180px;
+}
+.admin-review-order {
+	display: grid;
+	gap: 6px;
+	list-style: none;
+	padding: 0;
+}
+.admin-review-order-row {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	padding: 8px 10px;
+	border: 1px solid var(--admin-line);
+	border-radius: 6px;
+	background: #fff;
+}
+.admin-review-order-row[data-dragging] {
+	opacity: 0.5;
+}
+.admin-review-order-text {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	font-size: 14px;
+}
+.admin-code {
+	padding: 6px 10px;
+	border-radius: 6px;
+	background: var(--admin-soft);
+	font-size: 13px;
+	word-break: break-all;
+}
+.admin-link-row,
+.admin-link-new {
+	margin-top: 10px;
+}
+.admin-link-new input {
+	flex: 1 1 220px;
+}
+.admin-review-links {
+	display: grid;
+	gap: 6px;
+	margin-top: 14px;
+	list-style: none;
+	padding: 0;
+}
+.admin-review-links li {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 12px;
+	padding: 10px 12px;
+	border: 1px solid var(--admin-line);
+	border-radius: 6px;
+}
+.admin-review-links li[data-off] {
+	opacity: 0.6;
+}
+.admin-review-link-what {
+	display: grid;
+	flex: 1 1 240px;
+}
+
+/* Site settings: Trusted by. */
+.admin-trusted-row {
+	padding: 8px 0;
+	border-bottom: 1px solid var(--admin-line);
+}
+.admin-trusted-logo {
+	display: grid;
+	place-items: center;
+	width: 96px;
+	height: 44px;
+	border-radius: 6px;
+	background: var(--admin-soft);
+}
+.admin-trusted-logo img {
+	max-width: 88px;
+	max-height: 36px;
+	width: auto;
+	height: auto;
+	object-fit: contain;
+}
+.admin-trusted-logo[data-empty] span {
+	color: #999;
+	font-size: 11px;
+}
+.admin-file {
+	position: relative;
+	cursor: pointer;
+}
+.admin-file input {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+.admin-file:has(input:focus-visible) {
+	outline: 2px solid var(--admin-accent);
+	outline-offset: 2px;
+}

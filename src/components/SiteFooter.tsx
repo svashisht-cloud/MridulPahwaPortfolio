@@ -14,6 +14,7 @@ const headLast = FOOTER_HEADLINE.slice(headSplit);
 export function SiteFooter({ settings }: { settings: Settings }) {
 	const wa = whatsappUrl(settings.whatsapp);
 	const links = [
+		{ label: "Reviews", href: "/reviews", external: false },
 		...(settings.contactEmail ? [{ label: "Email", href: `mailto:${settings.contactEmail}`, external: false }] : []),
 		...(wa ? [{ label: "WhatsApp", href: wa, external: true }] : []),
 		...settings.socials.map((s) => ({ label: s.label, href: s.url, external: true })),

@@ -9,6 +9,7 @@ import {
 	adminDeleteMedia,
 	adminDeleteProject,
 	adminGetHero,
+	adminGetHeroPhotos,
 	adminGetProject,
 	adminListProjects,
 	adminSetHero,
@@ -168,6 +169,12 @@ describe("hero photos", () => {
 		await expect(adminSetHero(db, ["nope"])).rejects.toBeInstanceOf(ValidationError);
 		await expect(adminSetHero(db, ["sample-late-summer-light-yt"])).rejects.toBeInstanceOf(ValidationError);
 		await expect(adminSetHero(db, [...SAMPLE_HERO, "sample-city-in-may-m1"])).rejects.toBeInstanceOf(ValidationError);
+	});
+
+	it("returns the hero photos in order, with their project", async () => {
+		const photos = await adminGetHeroPhotos(db);
+		expect(photos.map((p) => p.media.id)).toEqual(SAMPLE_HERO);
+		expect(photos.every((p) => p.projectTitle && p.published && p.media.r2Key)).toBe(true);
 	});
 
 	it("drops a deleted photo from the list", async () => {

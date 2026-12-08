@@ -1,3 +1,4 @@
+import { SplitLetters } from "@/components/fx/SplitLetters";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -29,7 +30,9 @@ export default async function CategoryPage({ params }: Props) {
 				<p className="home-kicker">
 					<Link href="/portfolios">Portfolios</Link>
 				</p>
-				<h1 className="home-headline">{data.category.name}</h1>
+				<h1 className="home-headline">
+					<SplitLetters text={data.category.name} />
+				</h1>
 				{data.category.description && <p className="home-lede">{data.category.description}</p>}
 			</header>
 			<WorkBrowser projects={data.projects} />

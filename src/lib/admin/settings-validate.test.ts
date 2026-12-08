@@ -16,6 +16,16 @@ describe("parseSettingsPatch", () => {
 		});
 	});
 
+	it("accepts a known cursor style and rejects others", () => {
+		expect(parseSettingsPatch({ cursor: "blob" })).toEqual({ data: { cursor: "blob" }, errors: {} });
+		expect(parseSettingsPatch({ cursor: "laser" }).errors.cursor).toBeTruthy();
+	});
+
+	it("accepts a hero headline size and rejects others", () => {
+		expect(parseSettingsPatch({ heroText: "large" })).toEqual({ data: { heroText: "large" }, errors: {} });
+		expect(parseSettingsPatch({ heroText: "huge" }).errors.heroText).toBeTruthy();
+	});
+
 	it("allows empty contact values (they hide the item on the site)", () => {
 		const { data, errors } = parseSettingsPatch({ whatsapp: { number: "", message: "" }, calendlyUrl: "", contactEmail: "" });
 		expect(errors).toEqual({});
@@ -82,5 +92,39 @@ describe("parseSettingsPatch", () => {
 
 	it("rejects a non-object body", () => {
 		expect(parseSettingsPatch("x").errors.form).toBeDefined();
+	});
+});
+
+describe("parseSettingsPatch: trusted and Google link", () => {
+	const KEY = "photos/site/0b4c2f9e-8f1a-4d2b-9c3e-1a2b3c4d5e6f.webp";
+	it("cleans items, keeps good logos, drops bad ones", () => {
+		const { data, errors } = parseSettingsPatch({
+			trusted: {
+				heading: "",
+				items: [
+					{ id: "a", name: " The Grand ", url: "https://grand.example", logo: { r2Key: KEY, width: 600.4, height: 200 } },
+					{ id: "a", name: "Vogue", url: "", logo: { r2Key: "photos/p1/x.webp", width: 1, height: 1 } },
+				],
+			},
+		});
+		expect(errors).toEqual({});
+		expect(data.trusted).toEqual({
+			heading: "Trusted by",
+			items: [
+				{ id: "a", name: "The Grand", url: "https://grand.example", logo: { r2Key: KEY, width: 600, height: 200 } },
+				{ id: "t-2", name: "Vogue", url: null, logo: null },
+			],
+		});
+	});
+	it("needs names and https links, at most 16", () => {
+		const { errors } = parseSettingsPatch({ trusted: { items: [{ name: "", url: "http://x.com" }] } });
+		expect(errors["trusted.0.name"]).toBeTruthy();
+		expect(errors["trusted.0.url"]).toBeTruthy();
+		expect(parseSettingsPatch({ trusted: { items: Array.from({ length: 17 }, () => ({ name: "x" })) } }).errors.trusted).toBeTruthy();
+	});
+	it("checks the Google review link", () => {
+		expect(parseSettingsPatch({ googleReviewUrl: "https://g.page/r/abc/review" }).data.googleReviewUrl).toBe("https://g.page/r/abc/review");
+		expect(parseSettingsPatch({ googleReviewUrl: "" }).data.googleReviewUrl).toBe("");
+		expect(parseSettingsPatch({ googleReviewUrl: "g.page" }).errors.googleReviewUrl).toBeTruthy();
 	});
 });
