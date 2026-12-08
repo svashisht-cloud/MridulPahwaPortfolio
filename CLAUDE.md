@@ -11,7 +11,7 @@ The full build spec is in `docs/spec.md` (read the relevant section only when ne
 | --- | --- |
 | Dev server (Node, http://localhost:3000) | `npm run dev` |
 | Preview on the Workers runtime (http://localhost:8787) | `npm run preview` |
-| Deploy | `npm run deploy` |
+| Deploy | automatic on every merge to `main` (`.github/workflows/deploy.yml`); by hand: `npm run deploy` |
 | Lint | `npm run lint` |
 | Typecheck | `npm run typecheck` |
 | Unit tests (vitest) | `npm test` |

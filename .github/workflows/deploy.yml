@@ -1,0 +1,54 @@
+# Checks every pull request; deploys every merge to main.
+#
+# The deploy is `npm run deploy`, the same command as by hand: it first stops
+# if the remote D1 has migrations waiting (apply those by hand, on purpose),
+# then prerenders every page from the remote D1 and deploys the Worker.
+#
+# Secrets (repo settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN   Workers Scripts, D1 and Workers R2 Storage: edit, this account only
+#   CLOUDFLARE_ACCOUNT_ID
+name: Check and deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch: # "Run workflow" in the Actions tab re-deploys main by hand
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx next typegen # next-env.d.ts and route types are gitignored
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+
+  deploy:
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    # One deploy at a time; a newer merge waits instead of cancelling one halfway.
+    concurrency:
+      group: deploy-production
+      cancel-in-progress: false
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run deploy
