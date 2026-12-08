@@ -1,4 +1,4 @@
-import { adminContext, deletePhotoObjects, errorResponse, fail, idParam, json, publishChange, readJson } from "@/lib/admin/api";
+import { adminContext, flushPhotoCleanup, errorResponse, fail, idParam, json, publishChange, readJson } from "@/lib/admin/api";
 import { parseProjectPatch } from "@/lib/admin/validate";
 import {
 	adminDeleteProject,
@@ -61,7 +61,7 @@ export async function DELETE(request: Request, { params }: Params) {
 		const keys = await adminDeleteProject(ctx.db, id);
 		if (!keys) return fail("Not found.", 404);
 		const revalidated = publishChange(before, null);
-		await deletePhotoObjects(ctx.env, keys);
+		if (keys.length) await flushPhotoCleanup(ctx);
 		return json({ ok: true, revalidated });
 	} catch (err) {
 		return errorResponse(err);

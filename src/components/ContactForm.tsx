@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CONTACT_LIMITS, SHOOT_TYPES, parseContact, type ContactErrors } from "@/lib/contact";
 
 type Status = "idle" | "sending" | "sent" | "error";
@@ -9,6 +9,14 @@ export function ContactForm() {
 	const [status, setStatus] = useState<Status>("idle");
 	const [errors, setErrors] = useState<ContactErrors>({});
 	const [serverError, setServerError] = useState("");
+	const [available, setAvailable] = useState<boolean | null>(null);
+	useEffect(() => {
+		const controller = new AbortController();
+		fetch("/api/contact", { signal: controller.signal, cache: "no-store" })
+			.then(async (res) => setAvailable(res.ok && ((await res.json()) as { available?: unknown }).available === true))
+			.catch(() => { if (!controller.signal.aborted) setAvailable(false); });
+		return () => controller.abort();
+	}, []);
 
 	async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
 		e.preventDefault();
@@ -46,6 +54,8 @@ export function ContactForm() {
 		}
 	}
 
+	if (available === null) return <p role="status">Checking form availability…</p>;
+	if (!available) return <p>The enquiry form is currently unavailable.</p>;
 	if (status === "sent") {
 		return (
 			<p className="contact-form__done" role="status">

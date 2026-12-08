@@ -18,6 +18,7 @@ import {
 	type SettingRow,
 } from "./mappers";
 import { settingsToRows } from "./seed-sql";
+import { queuePreviousSitePhotos } from "../media/cleanup";
 import type { Db } from "./queries";
 import { pickRelated } from "./related";
 
@@ -228,13 +229,16 @@ export async function adminAddImage(db: Db, projectId: string, img: NewImage): P
 			`INSERT INTO media (id, project_id, kind, r2_key, width, height, blur_data, alt, sort_order)
 			 VALUES (?1, ?2, 'image', ?3, ?4, ?5, ?6, ?7,
 			         (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM media WHERE project_id = ?2))
+			 ON CONFLICT(id) DO UPDATE SET id = excluded.id
+			 WHERE media.project_id = excluded.project_id AND media.r2_key = excluded.r2_key
 			 RETURNING *`,
 		)
 		.bind(img.id, projectId, img.r2Key, img.width, img.height, img.blurData, img.alt)
 		.first<MediaRow>()
 		.catch((err: unknown) => rethrowUnique(err, "That photo was already saved."));
 	await db.prepare(`UPDATE projects SET updated_at = ${NOW} WHERE id = ?1`).bind(projectId).all();
-	const media = row && rowToMedia(row);
+	if (!row) throw new ConflictError("That photo id is already used.");
+	const media = rowToMedia(row);
 	if (media?.kind !== "image") throw new Error("Photo row didn't save.");
 	return media;
 }
@@ -578,11 +582,12 @@ export async function adminSetSettings(db: Db, patch: SettingsPatch): Promise<vo
 	}
 	const rows = settingsToRows(patch);
 	if (rows.length === 0) return;
-	await db.batch(
-		rows.map((r) =>
+	await db.batch([
+		...(patch.trusted !== undefined || patch.aboutPhoto !== undefined ? [queuePreviousSitePhotos(db)] : []),
+		...rows.map((r) =>
 			db.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(r.key, r.value),
 		),
-	);
+	]);
 }
 
 export interface AdminPhoto {

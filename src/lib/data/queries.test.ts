@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { SAMPLE_HERO, SAMPLE_PROJECTS, SAMPLE_SETTINGS } from "../sample-data";
+import { SAMPLE_CATEGORIES, SAMPLE_HERO, SAMPLE_PROJECTS, SAMPLE_SETTINGS } from "../sample-data";
 import {
 	queryCategories,
 	queryCategory,
@@ -13,6 +13,7 @@ import {
 	querySettings,
 } from "./queries";
 import { createTestDb, type TestDb } from "./sqlite-test-db";
+import { buildSeedSql } from "./seed-sql";
 
 const published = SAMPLE_PROJECTS.filter((p) => p.status === "published").sort((a, b) => a.sortOrder - b.sortOrder);
 const draft = SAMPLE_PROJECTS.find((p) => p.status === "draft")!;
@@ -23,6 +24,16 @@ beforeEach(() => {
 });
 
 describe("seeded rows read back as the same app objects", () => {
+	it("can reseed an existing sample database after a photo is retired", async () => {
+		const project = published.find((p) => p.media.some((m) => m.kind === "image"))!;
+		const photo = project.media.find((m) => m.kind === "image")!;
+		db.sqlite.prepare("DELETE FROM media WHERE id = ?").all(photo.id);
+		db.sqlite.prepare("UPDATE media_cleanup SET state = 'retired' WHERE r2_key = ?").all(photo.r2Key);
+		db.sqlite.exec(buildSeedSql({ categories: SAMPLE_CATEGORIES, projects: SAMPLE_PROJECTS, settings: SAMPLE_SETTINGS }));
+		expect((await queryProject(db, project.slug))?.project).toEqual(project);
+		expect(db.sqlite.prepare("SELECT 1 FROM media_cleanup WHERE r2_key = ?").get(photo.r2Key)).toBeUndefined();
+	});
+
 	it("round-trips every published project and its media exactly", async () => {
 		for (const p of published) {
 			const res = await queryProject(db, p.slug);

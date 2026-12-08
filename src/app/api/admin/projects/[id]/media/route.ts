@@ -37,8 +37,11 @@ export async function POST(request: Request, { params }: Params) {
 		} else {
 			const { data, error } = parseNewImage(body, id);
 			if (!data) return fail(error ?? "Invalid photo.", 400);
-			// Both web copies must really be there.
-			const stored = await Promise.all(IMAGE_WIDTHS.map((w) => ctx.env.MEDIA_BUCKET?.head(variantKey(data.r2Key, w))));
+			// Finalize only after both web copies and the archived original exist.
+			const stored = await Promise.all([
+				...IMAGE_WIDTHS.map((w) => ctx.env.MEDIA_BUCKET?.head(variantKey(data.r2Key, w))),
+				ctx.env.ORIGINALS_BUCKET?.head(data.r2Key),
+			]);
 			if (stored.some((o) => !o)) return fail("The upload didn't finish. Please try again.", 409);
 			media = await adminAddImage(ctx.db, id, data);
 		}

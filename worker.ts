@@ -20,6 +20,7 @@ import openNextWorker from "./.open-next/worker.js";
 import { configFromEnv, isAdminPath, unauthorized, verifyAdmin } from "./src/lib/admin/auth";
 import { adminProjectExists } from "./src/lib/data/admin";
 import type { Db } from "./src/lib/data/queries";
+import { finishUpload, beginUpload, drainMediaCleanup } from "./src/lib/media/cleanup";
 import { serveMedia } from "./src/lib/media/serve";
 import { handleUpload } from "./src/lib/media/upload";
 
@@ -83,6 +84,9 @@ function decodedPath(pathname: string): string {
 }
 
 const worker = {
+	async scheduled(_event: ScheduledController, env: CloudflareEnv) {
+		await drainMediaCleanup(env.DB as unknown as Db, env);
+	},
 	async fetch(request: Request, env: CloudflareEnv, ctx: ExecutionContext): Promise<Response> {
 		const url = new URL(request.url);
 
@@ -95,6 +99,8 @@ const worker = {
 			// Never let an upload reach Next, which would buffer up to 100 MB in memory.
 			if (/^\/api\/admin\/upload\/*$/i.test(path)) {
 				return handleUpload(request, {
+					beginUpload: (key) => beginUpload(env.DB as unknown as Db, key),
+					finishUpload: (key) => finishUpload(env.DB as unknown as Db, key),
 					media: env.MEDIA_BUCKET,
 					originals: env.ORIGINALS_BUCKET,
 					projectExists: (id) => adminProjectExists(env.DB as unknown as Db, id),

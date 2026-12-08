@@ -9,15 +9,15 @@ Public portfolio for Mridul Pahwa (photo and video) on Cloudflare's free plans: 
 | Framework | Next.js 16.4 (App Router, TS, Tailwind 4) | built |
 | Hosting | Cloudflare Workers via `@opennextjs/cloudflare` | deployed to `https://mridul-portfolio.nucaluregaming.workers.dev` (temporary address) |
 | Smooth scroll | `lenis` | built |
-| Tests | vitest (179 tests) | built |
+| Tests | Vitest with SQLite and route-handler tests | built |
 | Database | D1, plain SQL + `wrangler d1 migrations` (no ORM) | built; remote DB in APAC, migrated and seeded |
 | Photo storage | R2: `mridul-portfolio-media` (web copies) + `mridul-portfolio-originals` (private); served at `/media/*` by the Worker, `media.<domain>` after launch | built; remote buckets created, samples uploaded |
 | Resizing | In the admin's browser at upload (canvas, WebP 0.85, JPEG fallback); no Cloudflare resizing | built |
 | Page cache | OpenNext R2 incremental cache + D1 tag cache, on-demand revalidation | built; remote bucket and tag DB created |
 | Admin auth | Cloudflare Access (team `broad-sound-96ad`) + `jose` JWT check | live: whole workers.dev address behind Access |
 | Video | YouTube embeds, click-to-load | built (facade) |
-| Booking | Calendly link (button on /contact) | built (placeholder URL) |
-| Contact email | Workers `send_email` binding (Email Routing) | built (placeholder addresses) |
+| Booking | Calendly link (button on /contact) | shown when configured in admin |
+| Contact email | Workers `send_email` binding (Email Routing) | requires a verified destination and configured sender |
 | Fonts | Raleway (body and UI), Archivo at 125% width and weight 800 (the header name), JetBrains Mono (the tagline, the marquee, kickers, buttons and the menu's category links), and Permanent Marker (the brushed accent word in home headlines, `--font-brush`); all via `next/font/google` (self-hosted at build) | built |
 
 ## Directory map
@@ -29,7 +29,7 @@ Public portfolio for Mridul Pahwa (photo and video) on Cloudflare's free plans: 
 - `.dev.vars` (gitignored): `D1_QUERY_LOG=1`, `ADMIN_DEV_EMAIL` (skips the admin login, honoured only on localhost), and an empty `ADMIN_EMAILS` (so it is typed; production sets it as a secret).
 - `worker.ts`: Worker entry; a small router in front of `.open-next/worker.js`. It serves `GET /media/*` from `MEDIA_BUCKET`, checks the Access JWT for `/admin*` and `/api/admin*` (on the URL-decoded path), and streams `PUT /api/admin/upload` into R2, all without booting Next. With `D1_QUERY_LOG=1` it logs `[d1] GET /path app=N (s stmts) tags=N (s stmts)` per request (round trips to `DB` and to the tag cache).
 - `open-next.config.ts`: R2 incremental cache, D1 tag cache, `enableCacheInterception`. No queue.
-- `migrations/`: D1 schema (`0001_init.sql`; `0002_reviews.sql` adds `reviews` and `review_links`), applied with `npm run db:migrate:local`.
+- `migrations/`: D1 schema (`0001_init.sql`; `0002_reviews.sql` adds `reviews` and `review_links`), applied with `npm run db:migrate:local`. Migration `0003_media_cleanup.sql` adds upload tracking, reference checks and the retry queue.
 - `scripts/seed.mts`: writes `db/seed.sql` (gitignored) from the sample data; `npm run db:seed:local` runs it and applies it. Idempotent: it replaces all rows.
 - `next.config.ts`: redirects `/book` to `/contact#book`.
 - `scripts/prepare-samples.sh`: originals become `sample-media/{1200,2560}/` (gitignored, not deployed) plus `src/lib/sample-manifest.json`.
@@ -46,7 +46,7 @@ Public portfolio for Mridul Pahwa (photo and video) on Cloudflare's free plans: 
 - `src/app/(site)/about/page.tsx`: split hero (`MRIDUL_PHOTO`, the `about` heading with a brushed word, paragraphs, "Work with me" and Calendly), facts that count up (`CountUp`), "How I work" steps, a `PolaroidPile` of up to 6 project covers, then `HomeCta`. Words come from the `about` setting (placeholder text).
 - `src/app/(site)/work/page.tsx` and `portfolios/[category]/page.tsx`: a heading plus `WorkBrowser` (chips only on /work).
 - Page titles: every page's name (Portfolios, Services, Projects, a category, Contact, the review form) is an `h1.page-title` (Raleway 500, tracked caps, `clamp(26px, 3.4vw, 40px)`). About and /reviews open with hero headings instead.
-- `src/app/api/contact/route.ts`: POST: validate, then `env.SEND_EMAIL.send()`.
+- `src/app/api/contact/route.ts`: GET reports runtime availability. POST validates the enquiry and calls `env.SEND_EMAIL.send()`.
 - `src/app/api/reviews/route.ts`: POST from the review form: JSON only, ≤ 20 KB (`readJsonBody()`), `parseReview()`, honeypot or a send under 4 s after load gets a fake success, stores a `new` row (project and link from the code) in one conditional insert (`insertFormReview()`): refuses (503) when 300 reviews are already waiting, and (410) when the review's link has been switched off or deleted, so it never loses its project, then emails Mridul through `SEND_EMAIL` if configured (a failed email doesn't fail the request). Re-renders nothing: new reviews aren't public.
 - `src/app/(site)/review/page.tsx` (the general link) and `review/[code]/page.tsx` (a link's page: the project's cover and "How was <project>?", the label as a greeting; prerendered from active codes, `dynamicParams`, unknown or switched-off codes 404). Both `noindex`, both render `ReviewForm`. Their intro (`.review-page__intro`) hides once the review is sent (CSS `:has(.review-thanks)`), and the page is at least one screen tall. Data: `getReviewPage(code)` = the link and the first `REVIEW_PAGE_PROJECTS` + 1 published cards in one batch (`queryReviewPage()`; a link page leaves out its own project).
 - `src/app/(site)/reviews/page.tsx`: a split hero that fills the first screen ("Kind words" kicker, "In their *words*", a lede, the average as a large number with stars from 3 rated reviews, "See the work" and "Leave a review"; beside it the top review as a pull quote over its project's photo), then the other reviews as `ReviewCard`s (3 masonry columns, or sharing the width when there are 1 or 2), then `HomeCta` in `.about-cta`, so the page always ends on a full section.
@@ -141,7 +141,7 @@ INDEX reviews(status, featured, sort_order); reviews(project_id, status)
 INDEX projects(status, sort_order); projects(featured, home_order); projects(category_id, sort_order);
       media(project_id, sort_order); categories(sort_order)
 ```
-- **Settings keys:** `whatsapp` `{number, message}`, `calendly_url` (string), `contact_email` (string), `socials` `[{label, url}]`, `about` `{heading, body: string[], facts: [{value, label}], steps: [{title, text}]}`, `cursor` (`viewfinder|crosshair|ring|blob|classic`, default viewfinder; `CURSOR_STYLES` in `types.ts`), `hero_text` (`small|medium|large`, default medium; `HERO_TEXT_SIZES` in `types.ts`; `Settings.heroText`, saved from the Home hero tab), `services` `[{id, name, summary, includes: string[], categorySlug, mediaId (required on save; a deleted photo loads in the admin as none, and the save error names the service), price, hidden}]` (no row means `DEFAULT_SERVICES` from `src/lib/services.ts`; a saved empty list stays empty), `trusted` `{heading, items: [{id, name, url|null, logo: {r2Key, width, height}|null}]}` (at most 16; logos only under `photos/site/`; a logo taken out is deleted from R2 when saved, so a malformed list or logo is refused, never read as empty; an uploaded logo attaches to its row by id), `google_review_url` (string, `Settings.googleReviewUrl`), `about_photo` (`{r2Key, width, height, focusX, focusY}` or null; `Settings.aboutPhoto`; an uploaded one lives under `photos/site/` and is deleted from R2 when replaced; a project photo is never deleted), `hero` (media ids for the home hero, left to right, at most 3; read by SQL in `queryHome()` and the admin, not part of `Settings`). A missing or malformed key falls back to an empty default, and the UI hides what's empty.
+- **Settings keys:** `whatsapp` `{number, message}`, `calendly_url` (string), `contact_email` (string), `socials` `[{label, url}]`, `about` `{heading, body: string[], facts: [{value, label}], steps: [{title, text}]}`, `cursor` (`viewfinder|crosshair|ring|blob|classic`, default viewfinder; `CURSOR_STYLES` in `types.ts`), `hero_text` (`small|medium|large`, default medium; `HERO_TEXT_SIZES` in `types.ts`; `Settings.heroText`, saved from the Home hero tab), `services` `[{id, name, summary, includes: string[], categorySlug, mediaId (required on save; a deleted photo loads in the admin as none, and the save error names the service), price, hidden}]` (no row means `DEFAULT_SERVICES` from `src/lib/services.ts`; a saved empty list stays empty), `trusted` `{heading, items: [{id, name, url|null, logo: {r2Key, width, height}|null}]}` (at most 16; logos only under `photos/site/`; a removed logo is queued for deletion once unreferenced, so a malformed list or logo is refused, never read as empty; an uploaded logo attaches to its row by id), `google_review_url` (string, `Settings.googleReviewUrl`), `about_photo` (`{r2Key, width, height, focusX, focusY}` or null; `Settings.aboutPhoto`; an uploaded one lives under `photos/site/`; replacing the setting preserves any photo still referenced elsewhere), `hero` (media ids for the home hero, left to right, at most 3; read by SQL in `queryHome()` and the admin, not part of `Settings`). A missing or malformed key falls back to an empty default, and the UI hides what's empty.
 - **Covers:** a project's cover is `cover_media_id` if it is one of its photos, else its first photo (the project page's `og:image` uses the same rule). Deleting a photo clears `cover_media_id` only if it was that photo.
 - **Publishing rule (server-side):** a project can't be set to published without a photo, and a published project's last photo can't be deleted (unpublish first).
 - **Public reviews:** `status = 'approved' AND consent = 1`; the review PATCH route refuses to approve without consent. A category's cover is its `cover_media_id` (any photo, chosen in the Portfolios tab) while that photo's project is published, else its first published project's cover.
@@ -181,8 +181,8 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
   1. Checks: JPEG, PNG or WebP; ≤ 100 MB (the Workers request body limit); ≤ 100 MP and ≤ 20,000 px a side.
   2. `createImageBitmap` (applies EXIF orientation), then halving steps on a canvas to 2560 and 1200 wide, never upscaled. WebP at 0.85, or JPEG at 0.85 if the browser can't encode WebP. A 16px JPEG `blur_data`. Output is sRGB: P3 files may shift slightly.
   3. `PUT /api/admin/upload?target=2560|1200|original&key=…` for each file (XHR, for progress). `worker.ts` streams the body into R2 (bytes never parsed; verified with a 60 MB file in preview). Keys must be `photos/<existing project>/<uuid>.<webp|jpg>`; types and `Content-Length` are checked (web copies ≤ 20 MB).
-  4. `POST /api/admin/projects/<id>/media` saves the row last (after checking both web copies exist), so a failed upload leaves no row. A failed save can leave unreferenced objects.
-  5. Deleting a photo or project removes its rows, then its 3 objects per photo.
+  4. `POST /api/admin/projects/<id>/media` checks both web copies and the private original before saving a project photo. The browser reuses the photo ID when retrying. Saving the same photo twice returns the existing row.
+  5. D1 tracks the key before the first PUT. Unfinished uploads become eligible for cleanup 24 hours after the last part starts. Removing a media row or changing an About photo or Trusted by logo records cleanup in the same transaction. The Worker checks remaining references, tries deletion after an edit, and retries due work every ten minutes. It deletes both web copies and the original. Retired keys remain reserved against stale saves. Files orphaned before tracking began need a separate inventory.
 - **`<img>` rules:** plain `<img>` with `width`/`height` = the original's pixel size, `srcset` = 1200w + 2560w plus a `sizes` preset. The first image on a page is `eager` with `fetchpriority=high`; the rest are `lazy`. No `next/image`.
 - **Project page layout:**
   - One centered column, `--column-max: 1110px`, with `--column-pad: 15px` side padding below 1140px.
@@ -232,10 +232,10 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
   - **Home:** over the hero, the header has no shade until it condenses, so the ivory frame shows.
 
 ## Contact
-- `/contact` has three ways to get in touch: "Book a call" (opens Calendly in a new tab), "Chat on WhatsApp" (a `wa.me/<number>?text=…` link) and the enquiry form (name, email, optional phone and shoot type, message).
+- `/contact` shows the public email, WhatsApp and booking links configured in the admin. The sample WhatsApp number and Calendly link are kept on purpose as demo buttons until real ones are entered. The browser checks `GET /api/contact` before showing the form. This uncached endpoint exposes a boolean for the presence of the email binding and usable sender/destination settings. Cloudflare verifies delivery when sending.
 - The form is validated on the client and again in the Worker with the same `parseContact()`.
 - **Spam:** the form has a hidden `website` honeypot. When it's filled, the Worker returns a fake success and sends nothing. Turnstile is a later option if spam appears.
-- **Sending:** `env.SEND_EMAIL.send({from, to, replyTo: visitor, subject, text})`, plain text only. Name and subject go through `oneLine()` so a visitor can't inject email headers. When the binding or vars are missing, the Worker returns 503 with a "use WhatsApp" message.
+- **Sending:** `env.SEND_EMAIL.send({from, to, replyTo: visitor, subject, text})`, plain text only. Name and subject go through `oneLine()` so a visitor can't inject email headers. When the binding or vars are missing, the Worker returns 503 with an unavailable message.
 - **Locally:** wrangler and miniflare save sent emails under `.wrangler/tmp/email/`; nothing is delivered.
 - **Before deploy:** turn on Email Routing for the domain, verify Mridul's address as a destination, set `CONTACT_TO_EMAIL` to it and `CONTACT_FROM_EMAIL` to an address on the domain, and optionally restrict the binding with `destination_address`.
 
@@ -268,7 +268,7 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 | Static asset file | 25 MiB each | originals never go in `public/` |
 
 ## Status and next steps
-**Built:** everything in the Overview, plus Lenis, the image helper, portrait pairing, D1 with migrations and seed, the data layer, the R2 page cache with on-demand revalidation, the admin with browser-resized photo uploads and site settings, the interactive pages and effects, reviews (form, links, admin inbox, home, project pages, /reviews) and the Trusted-by strip, and 168 unit tests. Verified locally (`next dev` UI in a browser: create, upload 13–19 MB files, cover, alt, full width, reorder by arrows, publish, delete; preview: 60 MB streamed upload, publish re-renders only the affected pages, admin fails closed without Access). Not tested: drag-and-drop reordering by mouse, upload CPU time on the real Worker.
+**Built:** everything in the Overview, plus Lenis, the image helper, portrait pairing, D1 with migrations and seed, the data layer, the R2 page cache with on-demand revalidation, the admin with browser-resized photo uploads and site settings, the interactive pages and effects, reviews (form, links, admin inbox, home, project pages, /reviews) and the Trusted-by strip, and the Vitest suite. Verified locally (`next dev` UI in a browser: create, upload 13–19 MB files, cover, alt, full width, reorder by arrows, publish, delete; preview: 60 MB streamed upload, publish re-renders only the affected pages, admin fails closed without Access). Not tested: drag-and-drop reordering by mouse, upload CPU time on the real Worker.
 
 **Next:**
 - **Before the next deploy:** `npx wrangler secret put ADMIN_EMAILS` with Mridul's and Shubh's login emails; without it every admin request gets 503. Set the Access policy to exactly those emails.
@@ -277,7 +277,7 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 2. Custom domain: attach it to the Worker, attach `media.<domain>` to `mridul-portfolio-media` and set `NEXT_PUBLIC_MEDIA_BASE`, narrow Access to `/admin*` and `/api/admin*`, set `"workers_dev": false`, `"preview_urls": false` and `metadataBase`.
 3. Admin extras: home-slide order.
 4. SEO extras (`sitemap.xml`, `robots.txt`).
-5. Replace the placeholder settings (WhatsApp, Calendly, email, socials, about) and the `wrangler.jsonc` contact vars.
+5. Configure the public contact channels, socials and About copy in admin. Set the two Worker mail variables before enabling enquiries.
 6. At launch, point `SITE_URL` at the domain (it is the workers.dev address now).
 7. Rename the Worker if the client wants a different name. It is currently `mridul-portfolio` in `wrangler.jsonc` and `package.json`.
 8. Design ideas not built yet: grain, blur-up photos, a "Next project" panel, testimonials. Not tested in a real browser: the cover-to-project morph (needs a prefetched production page), pinch zoom in the lightbox (double-tap zoom only).

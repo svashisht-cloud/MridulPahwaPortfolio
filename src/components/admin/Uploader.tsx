@@ -14,6 +14,7 @@ type Status = "queued" | "preparing" | "uploading" | "saving" | "done" | "error"
 
 interface Job {
 	key: number;
+	mediaId: string;
 	file: File;
 	status: Status;
 	progress: number; // 0..1 of bytes sent
@@ -38,7 +39,7 @@ type Update = (key: number, patch: Partial<Job>) => void;
 async function processJob(job: Job, projectId: string, update: Update): Promise<ImageMedia> {
 	update(job.key, { status: "preparing" });
 	const img = await prepareImage(job.file);
-	const mediaId = crypto.randomUUID();
+	const mediaId = job.mediaId;
 	const key = uploadKey(projectId, mediaId, img.ext);
 
 	const parts: { target: string; blob: Blob; type: string }[] = [
@@ -85,7 +86,7 @@ export function Uploader({ projectId, onUploaded }: { projectId: string; onUploa
 	const add = (files: FileList | File[]) => {
 		const added = Array.from(files).map((file): Job => {
 			const problem = checkFile(file);
-			return { key: nextKey++, file, status: problem ? "error" : "queued", progress: 0, error: problem ?? undefined };
+			return { key: nextKey++, mediaId: crypto.randomUUID(), file, status: problem ? "error" : "queued", progress: 0, error: problem ?? undefined };
 		});
 		setJobs((all) => [...all, ...added]);
 	};
@@ -176,6 +177,9 @@ export function Uploader({ projectId, onUploaded }: { projectId: string; onUploa
 									{j.status === "error" ? j.error : STATUS_TEXT[j.status]}
 									{j.status === "uploading" && ` ${Math.round(j.progress * 100)}%`}
 								</span>
+								{j.status === "error" && !checkFile(j.file) && (
+									<button type="button" className="admin-link" onClick={() => update(j.key, { status: "queued", progress: 0, error: undefined })}>Retry</button>
+								)}
 								<progress max={1} value={j.status === "done" ? 1 : j.progress} aria-label={`${j.file.name} upload progress`} />
 							</li>
 						))}

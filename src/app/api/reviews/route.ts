@@ -2,6 +2,7 @@ import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { oneLine } from "@/lib/contact";
 import type { Db } from "@/lib/data/queries";
 import { ExpiredLinkError, TooManyReviewsError, insertFormReview } from "@/lib/data/reviews";
+import { contactDelivery } from "@/lib/contact-delivery";
 import { readJsonBody } from "@/lib/json-body";
 import { looksLikeBot, parseReview } from "@/lib/reviews";
 
@@ -40,11 +41,12 @@ export async function POST(request: Request) {
 	}
 
 	// A heads-up for Mridul. Optional: the review is saved either way.
-	if (env.SEND_EMAIL && env.CONTACT_TO_EMAIL && env.CONTACT_FROM_EMAIL) {
+	const delivery = contactDelivery(env);
+	if (delivery) {
 		try {
-			await env.SEND_EMAIL.send({
-				from: { name: "Portfolio reviews", email: env.CONTACT_FROM_EMAIL },
-				to: env.CONTACT_TO_EMAIL,
+			await delivery.mailer.send({
+				from: { name: "Portfolio reviews", email: delivery.from },
+				to: delivery.to,
 				subject: `New review from ${oneLine(data.name)}${data.rating ? ` (${data.rating}★)` : ""}`,
 				text: `${oneLine(data.name)} left a review${data.event ? ` (${oneLine(data.event)})` : ""}:\n\n${data.body}\n\nApprove or hide it in the admin, under Reviews.`,
 			});

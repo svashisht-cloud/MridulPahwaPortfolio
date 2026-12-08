@@ -1,6 +1,14 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { contactEmailText, oneLine, parseContact } from "@/lib/contact";
+import { contactDelivery } from "@/lib/contact-delivery";
 import { readJsonBody } from "@/lib/json-body";
+
+export const dynamic = "force-dynamic";
+
+export async function GET() {
+	const { env } = getCloudflareContext();
+	return Response.json({ available: Boolean(contactDelivery(env)) }, { headers: { "cache-control": "no-store" } });
+}
 
 /**
  * POST /api/contact: validate, then email the enquiry to Mridul through the
@@ -20,7 +28,8 @@ export async function POST(request: Request) {
 	}
 
 	const { env } = getCloudflareContext();
-	if (!env.SEND_EMAIL || !env.CONTACT_TO_EMAIL || !env.CONTACT_FROM_EMAIL) {
+	const delivery = contactDelivery(env);
+	if (!delivery) {
 		console.error("contact: email binding or addresses not configured");
 		return Response.json(
 			{ error: "The form isn't connected yet. Please use WhatsApp or email for now." },
@@ -29,9 +38,9 @@ export async function POST(request: Request) {
 	}
 
 	try {
-		await env.SEND_EMAIL.send({
-			from: { name: "Portfolio contact form", email: env.CONTACT_FROM_EMAIL },
-			to: env.CONTACT_TO_EMAIL,
+		await delivery.mailer.send({
+			from: { name: "Portfolio contact form", email: delivery.from },
+			to: delivery.to,
 			replyTo: { name: oneLine(data.name), email: data.email },
 			subject: `New enquiry from ${oneLine(data.name)}${data.shootType ? ` (${data.shootType})` : ""}`,
 			text: contactEmailText(data),

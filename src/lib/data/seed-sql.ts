@@ -62,6 +62,10 @@ export function buildSeedSql(input: {
 		"DELETE FROM categories;",
 		"DELETE FROM settings;",
 	];
+	// Sample filenames are deterministic. An explicit reseed restores the matching sample keys.
+	// An active storage deletion keeps its claim until the Worker finishes.
+	const keys = input.projects.flatMap((p) => p.media.flatMap((m) => m.kind === "image" ? [sqlValue(m.r2Key)] : []));
+	if (keys.length) out.push(`DELETE FROM media_cleanup WHERE state IN ('removed', 'retired') AND r2_key IN (${keys.join(", ")});`);
 	for (const c of input.categories) {
 		out.push(
 			insert("categories", {

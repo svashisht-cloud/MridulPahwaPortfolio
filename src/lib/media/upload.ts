@@ -18,6 +18,7 @@ export const ORIGINAL_TYPES = ["image/jpeg", "image/png", "image/webp"] as const
 const VARIANT_TYPE = { webp: "image/webp", jpg: "image/jpeg" } as const;
 
 export interface UploadTarget {
+	key: string;
 	bucket: "media" | "original";
 	/** Where the object goes in its bucket. */
 	objectKey: string;
@@ -47,7 +48,7 @@ export function parseUploadRequest(url: URL, headers: Headers): ParseResult {
 		if (length > MAX_ORIGINAL_BYTES) return { ok: false, status: 413, error: "Original is over 100 MB." };
 		return {
 			ok: true,
-			target: { bucket: "original", objectKey: key, projectId: parsed.projectId, contentType, maxBytes: MAX_ORIGINAL_BYTES },
+			target: { key, bucket: "original", objectKey: key, projectId: parsed.projectId, contentType, maxBytes: MAX_ORIGINAL_BYTES },
 		};
 	}
 
@@ -58,6 +59,7 @@ export function parseUploadRequest(url: URL, headers: Headers): ParseResult {
 	return {
 		ok: true,
 		target: {
+			key,
 			bucket: "media",
 			objectKey: variantKey(key, width),
 			projectId: parsed.projectId,
@@ -80,6 +82,8 @@ export function cleanFilename(name: string | null): string {
 }
 
 interface UploadDeps {
+	finishUpload: (key: string) => Promise<boolean>;
+	beginUpload: (key: string) => Promise<"upload" | "saved" | "expired">;
 	media: R2Bucket | undefined;
 	originals: R2Bucket | undefined;
 	projectExists: (id: string) => Promise<boolean>;
@@ -100,14 +104,21 @@ export async function handleUpload(request: Request, deps: UploadDeps): Promise<
 		return Response.json({ error: "Unknown project." }, { status: 404 });
 	}
 
+	const { key } = target;
+	const status = await deps.beginUpload(key);
+	if (status === "expired") return Response.json({ error: "This upload expired. Select the file again." }, { status: 409 });
+	if (status === "saved") return Response.json({ ok: true, key: target.objectKey });
+
 	const body = deps.stream ? request.body : await request.arrayBuffer();
 	if (body instanceof ArrayBuffer && body.byteLength > target.maxBytes) {
 		return Response.json({ error: "File is too large." }, { status: 413 });
 	}
 	const filename = cleanFilename(request.headers.get("x-filename"));
 	await bucket.put(target.objectKey, body, {
+		onlyIf: new Headers({ "if-none-match": "*" }),
 		httpMetadata: { contentType: target.contentType },
 		...(filename ? { customMetadata: { filename } } : {}),
 	});
+	if (!(await deps.finishUpload(key))) return Response.json({ error: "This upload expired. Select the file again." }, { status: 409 });
 	return Response.json({ ok: true, key: target.objectKey });
 }
