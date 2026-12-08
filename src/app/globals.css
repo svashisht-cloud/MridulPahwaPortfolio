@@ -864,8 +864,9 @@ body {
  * than the screen stick by their bottom edge: top = min(0, 100svh − --h), where
  * --h is the layer's height (set before hydration by STACK_SCRIPT, then kept
  * current by StackHeights). Using the small viewport means a tall layer never
- * hides its bottom under a phone's address bar. Full-screen layers use 100lvh,
- * so they still cover the whole screen when the address bar slides away.
+ * hides its bottom under a phone's address bar. Every layer is at least 100lvh
+ * tall (content centred), so it still covers the whole screen when the address
+ * bar slides away and only one section shows at a time.
  * Where scroll-driven animations exist, the covered layer's content drifts up,
  * shrinks a touch and dims while the next one enters: each layer names a view
  * timeline (--stack-N) and the layer before it animates on that timeline.
@@ -882,6 +883,11 @@ body {
 	position: sticky;
 	top: min(0px, calc(100vh - var(--h, 0px)));
 	top: min(0px, calc(100svh - var(--h, 0px)));
+	/* Every layer fills at least the screen, so one section shows at a time. */
+	display: flex;
+	flex-direction: column;
+	min-height: 100vh;
+	min-height: 100lvh;
 	overflow: clip;
 	isolation: isolate;
 	color: var(--ink);
@@ -892,6 +898,24 @@ body {
 }
 .stack__inner {
 	position: relative;
+	/* Grows to the layer's height and centres shorter content (strip, CTA). */
+	flex: 1 0 auto;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+}
+.stack__inner > * {
+	width: 100%; /* auto side margins (e.g. .featured) would otherwise shrink-wrap in a flex column */
+}
+/* Inside the stack the layer already fills the screen: a pitch takes what is
+ * left (the intro shares its layer with the marquee) instead of its own 100lvh. */
+.stack__inner > .home-pitch {
+	flex: 1 0 auto;
+	min-height: 0;
+	padding-block: clamp(80px, 8vw, 120px); /* clears the condensed header */
+}
+.stack__item[data-tone="hero"] > .stack__inner {
+	justify-content: flex-start; /* the hero is 100svh: keep it at the top */
 }
 .stack__veil {
 	position: absolute;

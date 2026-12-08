@@ -89,3 +89,4 @@ Append-only. One line per decision: `YYYY-MM-DD — decision — why`.
 - 2026-12-07 — The custom cursor hides the native one except over text fields — showing both looked broken; touch and reduced-motion visitors never see it.
 - 2026-12-07 — Removed `ProjectGrid` — replaced by `WorkBrowser` on /work and category pages.
 - 2026-12-07 — The custom cursor is a crosshair with a coordinate readout instead of a dot and trailing ring — the client picked it from four options; it tracks the pointer exactly (no lag), and the difference blend keeps it visible on light, dark and photos.
+- 2026-12-08 — Every home stack layer is at least one screen tall (100lvh) with its content centred, and the intro shares its screen with the marquee — so scrolling shows one full section at a time (the user asked for it).
