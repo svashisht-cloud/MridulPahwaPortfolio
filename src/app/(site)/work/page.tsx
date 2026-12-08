@@ -1,14 +1,17 @@
 import type { Metadata } from "next";
-import { ProjectGrid } from "@/components/ProjectGrid";
+import { WorkBrowser } from "@/components/WorkBrowser";
 import { listProjects } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Projects" };
 
 export default async function ProjectsPage() {
 	return (
-		<div className="page-column">
-			<h1 className="page-title">Projects</h1>
-			<ProjectGrid projects={await listProjects()} />
+		<div className="work-page">
+			<header className="work-page__head">
+				<p className="home-kicker">Selected work</p>
+				<h1 className="home-headline">Projects</h1>
+			</header>
+			<WorkBrowser projects={await listProjects()} filters />
 		</div>
 	);
 }

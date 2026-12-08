@@ -1,12 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Fragment, ViewTransition } from "react";
+import { Lightbox } from "@/components/fx/Lightbox";
 import { MediaImage } from "@/components/MediaImage";
 import { YouTubeFacade } from "@/components/YouTubeFacade";
 import { PAIR_SIZES, imageUrl } from "@/lib/images";
 import { CAP_IMAGE_HEIGHT, PAIR_MAX_LOOKAHEAD, PAIR_PORTRAITS, PORTRAIT_MAX_RATIO } from "@/lib/layout-config";
 import { getProject, listProjectSlugs } from "@/lib/data";
 import { aspectRatio, groupMediaRows } from "@/lib/rows";
+import type { ImageMedia } from "@/lib/types";
 
 // Every published project is prerendered. One published later renders on its
 // first request, then is cached. Unknown and draft slugs 404 (also cached).
@@ -26,8 +29,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	return {
 		title: project.title,
 		description: project.description ?? undefined,
-		openGraph:
-			cover?.kind === "image" ? { images: [{ url: imageUrl(cover.r2Key, 1200), width: 1200 }] } : undefined,
+		openGraph: cover?.kind === "image" ? { images: [{ url: imageUrl(cover.r2Key, 1200), width: 1200 }] } : undefined,
 	};
 }
 
@@ -35,7 +37,17 @@ export default async function ProjectPage({ params }: Props) {
 	const data = await getProject((await params).slug);
 	if (!data) notFound();
 	const { project, related } = data;
-	const firstImageId = project.media.find((m) => m.kind === "image")?.id;
+	const images = project.media.filter((m): m is ImageMedia => m.kind === "image");
+	const firstImageId = images[0]?.id;
+	// The first photo is where the card's cover lands (a shared view transition from /work).
+	const photo = (m: ImageMedia, sizes?: string) =>
+		m.id === firstImageId ? (
+			<ViewTransition name={`photo-${project.slug}`} share="morph" default="none">
+				<MediaImage media={m} sizes={sizes} priority />
+			</ViewTransition>
+		) : (
+			<MediaImage media={m} sizes={sizes} />
+		);
 	const rows = groupMediaRows(project.media, {
 		enabled: PAIR_PORTRAITS,
 		portraitMaxRatio: PORTRAIT_MAX_RATIO,
@@ -44,30 +56,32 @@ export default async function ProjectPage({ params }: Props) {
 
 	return (
 		<article className="project-column" data-project-id={project.id}>
-			<div className="media-stack" data-cap={CAP_IMAGE_HEIGHT || undefined}>
-				{rows.map((row) => {
-					if (row.kind === "pair") {
-						const [a, b] = row.items;
-						// Flex-grow by aspect ratio gives both photos the same height with no crop.
-						const rowRatio = aspectRatio(a) + aspectRatio(b);
-						return (
-							<div key={a.id} className="media-pair" style={{ "--row-ar": rowRatio } as React.CSSProperties}>
-								{row.items.map((m) => (
-									<div key={m.id} className="media-pair__cell" style={{ flexGrow: aspectRatio(m) }}>
-										<MediaImage media={m} sizes={PAIR_SIZES} priority={m.id === firstImageId} />
-									</div>
-								))}
-							</div>
+			<Lightbox images={images}>
+				<div className="media-stack" data-cap={CAP_IMAGE_HEIGHT || undefined}>
+					{rows.map((row) => {
+						if (row.kind === "pair") {
+							const [a, b] = row.items;
+							// Flex-grow by aspect ratio gives both photos the same height with no crop.
+							const rowRatio = aspectRatio(a) + aspectRatio(b);
+							return (
+								<div key={a.id} className="media-pair" style={{ "--row-ar": rowRatio } as React.CSSProperties}>
+									{row.items.map((m) => (
+										<div key={m.id} className="media-pair__cell" style={{ flexGrow: aspectRatio(m) }}>
+											{photo(m, PAIR_SIZES)}
+										</div>
+									))}
+								</div>
+							);
+						}
+						const m = row.item;
+						return m.kind === "image" ? (
+							<Fragment key={m.id}>{photo(m)}</Fragment>
+						) : (
+							<YouTubeFacade key={m.id} youtubeId={m.youtubeId} title={m.title} />
 						);
-					}
-					const m = row.item;
-					return m.kind === "image" ? (
-						<MediaImage key={m.id} media={m} priority={m.id === firstImageId} />
-					) : (
-						<YouTubeFacade key={m.id} youtubeId={m.youtubeId} title={m.title} />
-					);
-				})}
-			</div>
+					})}
+				</div>
+			</Lightbox>
 
 			<footer className="mx-auto max-w-xl px-1 pt-14 pb-20 text-center text-[13px] leading-relaxed text-muted">
 				<h1 className="font-bold text-foreground">{project.title}</h1>

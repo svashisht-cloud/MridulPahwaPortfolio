@@ -8,6 +8,7 @@ describe("pathsForProject", () => {
 			"/work",
 			"/",
 			"/portfolios",
+			"/services",
 			"/search-index.json",
 			"/portfolios/editorial",
 			"/work/b",

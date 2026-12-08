@@ -17,6 +17,7 @@ export function pathsForProject(
 		"/work",
 		"/",
 		"/portfolios",
+		"/services",
 		"/search-index.json",
 		...(project.category ? [`/portfolios/${project.category.slug}`] : []),
 		...relatedTo.map((p) => `/work/${p.slug}`),

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Archivo, JetBrains_Mono, Raleway } from "next/font/google";
+import { Archivo, JetBrains_Mono, Permanent_Marker, Raleway } from "next/font/google";
 import { SITE_NAME } from "@/lib/site-config";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -25,6 +25,13 @@ const display = Archivo({
 	axes: ["wdth"],
 });
 
+// Brush: one hand-lettered accent word per home section (BrushText).
+const brush = Permanent_Marker({
+	variable: "--font-brush",
+	subsets: ["latin"],
+	weight: "400",
+});
+
 export const metadata: Metadata = {
 	title: { default: `${SITE_NAME}: Photography & Film`, template: `%s | ${SITE_NAME}` },
 	description: "Photography and videography portfolio.",
@@ -44,7 +51,7 @@ export default function RootLayout({
 				<script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
 				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
 			</head>
-			<body className={`${raleway.variable} ${mono.variable} ${display.variable} antialiased`}>{children}</body>
+			<body className={`${raleway.variable} ${mono.variable} ${display.variable} ${brush.variable} antialiased`}>{children}</body>
 		</html>
 	);
 }

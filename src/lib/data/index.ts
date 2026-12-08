@@ -30,6 +30,9 @@ export const getChrome = cache(async () => q.queryChrome(await getDb()));
 
 export const getSettings = cache(async () => (await getChrome()).settings);
 
+/** /services: photos chosen for services and the categories (fallback covers, "See the work"). One round trip. */
+export const getServicePhotos = cache(async () => q.queryServicePhotos(await getDb()));
+
 export const getSearchIndex = cache(async () => q.querySearchIndex(await getDb()));
 
 /** Build-time params for the dynamic segments. */

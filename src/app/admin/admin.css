@@ -436,3 +436,155 @@
 	gap: 10px;
 	margin-top: 20px;
 }
+
+/* Sections in the bar */
+.admin-tabs {
+	display: flex;
+	gap: 4px;
+	margin-left: 12px;
+}
+.admin-tabs button {
+	padding: 6px 12px;
+	border-radius: 999px;
+	font-size: 14px;
+	color: #555;
+}
+.admin-tabs button:hover {
+	background: var(--admin-soft);
+}
+.admin-tabs button[aria-current="page"] {
+	background: #111;
+	color: #fff;
+}
+
+/* Site settings */
+.admin-settings .admin-editor-head {
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 4px;
+	margin-bottom: 16px;
+}
+.admin-card-hint {
+	margin: -6px 0 14px;
+}
+.admin-inline-status {
+	font-size: 13px;
+	color: var(--admin-ok);
+}
+.admin-inline-status[data-kind="error"] {
+	color: var(--admin-danger);
+}
+.admin-social-row input[type="url"] {
+	flex: 1 1 260px;
+}
+.admin-social-row em,
+.admin-step em {
+	flex-basis: 100%;
+	color: var(--admin-danger);
+	font-style: normal;
+	font-size: 13px;
+}
+.admin-move {
+	gap: 4px 6px;
+}
+.admin-input-short {
+	width: 90px;
+}
+.admin .admin-row input[type="text"]:not(.admin-input-short) {
+	flex: 1 1 160px;
+}
+.admin-services {
+	display: grid;
+	gap: 10px;
+}
+.admin-service {
+	border: 1px solid var(--admin-line);
+	border-radius: 8px;
+	padding: 10px 12px;
+}
+.admin-service[data-hidden] {
+	opacity: 0.65;
+}
+.admin-service-head {
+	justify-content: space-between;
+}
+.admin-service-toggle {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	text-align: left;
+	flex: 1;
+}
+.admin-service-thumb {
+	width: 52px;
+	height: 40px;
+	border-radius: 4px;
+	overflow: hidden;
+	background: var(--admin-soft);
+	flex: none;
+}
+.admin-service-thumb img,
+.admin-service-photo {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.admin-service-photo {
+	width: 96px;
+	height: 72px;
+	border-radius: 4px;
+}
+.admin-service-err {
+	color: var(--admin-danger);
+	font-style: normal;
+	font-size: 13px;
+}
+.admin-service-body {
+	display: grid;
+	gap: 14px;
+	padding-top: 14px;
+	margin-top: 10px;
+	border-top: 1px solid var(--admin-line);
+}
+.admin-step {
+	display: grid;
+	gap: 6px;
+	margin-bottom: 8px;
+}
+
+/* Photo picker */
+.admin-picker {
+	max-width: 900px;
+}
+.admin-picker-head {
+	justify-content: space-between;
+	margin-bottom: 12px;
+}
+.admin-picker-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+	gap: 10px;
+	max-height: 60vh;
+	overflow: auto;
+	margin-bottom: 12px;
+}
+.admin-picker-grid button {
+	display: grid;
+	gap: 4px;
+	width: 100%;
+	text-align: left;
+	font-size: 12px;
+	color: #555;
+}
+.admin-picker-grid img {
+	width: 100%;
+	aspect-ratio: 4 / 3;
+	object-fit: cover;
+	border-radius: 4px;
+	outline: 2px solid transparent;
+	transition: outline-color 0.15s;
+}
+.admin-picker-grid button:hover img,
+.admin-picker-grid button:focus-visible img {
+	outline-color: #111;
+}

@@ -3,10 +3,11 @@
  * takes the database, so tests run the same SQL on SQLite. Multi-statement
  * writes go through one `db.batch()` (a transaction on D1).
  */
-import type { Category, ImageMedia, Media, Project, ProjectWithMedia } from "../types";
-import type { MediaPatch, NewImage, ProjectPatch } from "../admin/validate";
+import type { Category, ImageMedia, Media, Project, ProjectWithMedia, Settings } from "../types";
+import type { MediaPatch, NewImage, ProjectPatch, SettingsPatch } from "../admin/validate";
 import { slugify } from "../admin/validate";
 import {
+	parseSettings,
 	rowToCategory,
 	rowToMedia,
 	rowToProject,
@@ -14,7 +15,9 @@ import {
 	type CategoryRow,
 	type MediaRow,
 	type ProjectRow,
+	type SettingRow,
 } from "./mappers";
+import { settingsToRows } from "./seed-sql";
 import type { Db } from "./queries";
 import { pickRelated } from "./related";
 
@@ -351,4 +354,68 @@ export async function adminSetHero(db: Db, ids: string[]): Promise<string[]> {
 		.bind(JSON.stringify(ids))
 		.all();
 	return ids;
+}
+
+// ---------- site settings ----------
+
+/** Every setting (drafts don't apply), plus the photos chosen for services, for the settings editor. One round trip. */
+export async function adminGetSettings(db: Db): Promise<{ settings: Settings; photos: Record<string, ImageMedia> }> {
+	const [settingRes, photoRes] = await db.batch([
+		db.prepare(`SELECT key, value FROM settings`),
+		db.prepare(
+			`SELECT m.* FROM media m WHERE m.kind = 'image' AND m.id IN (
+			   SELECT json_extract(j.value, '$.mediaId')
+			   FROM json_each(COALESCE((SELECT value FROM settings WHERE key = 'services'), '[]')) j
+			 )`,
+		),
+	]);
+	const photos: Record<string, ImageMedia> = {};
+	for (const r of photoRes.results as MediaRow[]) {
+		const m = rowToMedia(r);
+		if (m?.kind === "image") photos[m.id] = m;
+	}
+	return { settings: parseSettings(settingRes.results as SettingRow[]), photos };
+}
+
+/** Saves the fields in `patch` (already validated). Service photos must exist. One batch. */
+export async function adminSetSettings(db: Db, patch: SettingsPatch): Promise<void> {
+	const mediaIds = [...new Set((patch.services ?? []).flatMap((s) => (s.mediaId ? [s.mediaId] : [])))];
+	if (mediaIds.length > 0) {
+		const { results } = await db
+			.prepare(`SELECT id FROM media WHERE kind = 'image' AND id IN (${mediaIds.map((_, i) => `?${i + 1}`).join(", ")})`)
+			.bind(...mediaIds)
+			.all<{ id: string }>();
+		if (results.length !== mediaIds.length) throw new ValidationError({ services: "One of the chosen photos no longer exists." });
+	}
+	const rows = settingsToRows(patch);
+	if (rows.length === 0) return;
+	await db.batch(
+		rows.map((r) =>
+			db.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(r.key, r.value),
+		),
+	);
+}
+
+export interface AdminPhoto {
+	media: ImageMedia;
+	projectTitle: string;
+	published: boolean;
+}
+
+/** Photos for the picker, newest first. `hasMore` when another page exists. */
+export async function adminListPhotos(db: Db, { limit = 60, offset = 0 } = {}): Promise<{ photos: AdminPhoto[]; hasMore: boolean }> {
+	const { results } = await db
+		.prepare(
+			`SELECT m.*, p.title AS p_title, p.status AS p_status FROM media m
+			 JOIN projects p ON p.id = m.project_id
+			 WHERE m.kind = 'image'
+			 ORDER BY m.created_at DESC, m.id LIMIT ?1 OFFSET ?2`,
+		)
+		.bind(limit + 1, offset)
+		.all<MediaRow & { p_title: string; p_status: string }>();
+	const photos = results.slice(0, limit).flatMap((r) => {
+		const m = rowToMedia(r);
+		return m?.kind === "image" ? [{ media: m, projectTitle: r.p_title, published: r.p_status === "published" }] : [];
+	});
+	return { photos, hasMore: results.length > limit };
 }

@@ -12,9 +12,11 @@ import type {
 	MediaLayout,
 	Project,
 	ProjectCard,
+	ServiceItem,
 	Settings,
 	SocialLink,
 } from "../types";
+import { DEFAULT_SERVICES } from "../services.ts"; // .ts: reached from scripts/seed.mts (plain Node)
 
 // ---------- raw row shapes (as D1 returns them) ----------
 
@@ -70,9 +72,11 @@ export interface ProjectCardRow {
 	id: string;
 	slug: string;
 	title: string;
+	client: string | null;
 	category_id: string | null;
 	cat_slug: string | null;
 	cat_name: string | null;
+	shoot_date: string | null;
 	cv_id: string | null;
 	cv_r2_key: string | null;
 	cv_width: number | null;
@@ -208,8 +212,11 @@ export function rowToProjectCard(r: ProjectCardRow): ProjectCard {
 		id: r.id,
 		slug: r.slug,
 		title: r.title,
+		client: r.client || null,
 		category: categoryRef(r.category_id, r.cat_slug, r.cat_name),
 		cover: coverFromCardRow(r, r.id),
+		year: /^\d{4}/.test(r.shoot_date ?? "") ? r.shoot_date!.slice(0, 4) : null,
+		peek: [],
 	};
 }
 
@@ -221,8 +228,58 @@ export const DEFAULT_SETTINGS: Settings = {
 	calendlyUrl: "",
 	contactEmail: "",
 	socials: [],
-	about: { heading: "About", body: [] },
+	about: { heading: "About", body: [], facts: [], steps: [] },
+	// Until the admin saves a list, the placeholder services show (the site needs some).
+	services: DEFAULT_SERVICES,
 };
+
+/** Settings field -> its row key in the `settings` table. */
+export const SETTING_KEYS = {
+	whatsapp: "whatsapp",
+	calendlyUrl: "calendly_url",
+	contactEmail: "contact_email",
+	socials: "socials",
+	about: "about",
+	services: "services",
+} as const satisfies Record<keyof Settings, string>;
+
+const SERVICE_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** Stored services -> clean items. Entries without a name or a valid unique id are dropped. */
+export function parseServices(v: unknown): ServiceItem[] {
+	if (!Array.isArray(v)) return [];
+	const seen = new Set<string>();
+	return v.flatMap((e): ServiceItem[] => {
+		if (!isObject(e)) return [];
+		const name = str(e.name)?.trim();
+		const id = str(e.id);
+		if (!name || !id || !SERVICE_ID_RE.test(id) || seen.has(id)) return [];
+		seen.add(id);
+		const opt = (x: unknown) => str(x)?.trim() || null;
+		return [
+			{
+				id,
+				name,
+				summary: str(e.summary)?.trim() ?? "",
+				includes: Array.isArray(e.includes) ? e.includes.flatMap((x) => (typeof x === "string" && x.trim() ? [x.trim()] : [])) : [],
+				categorySlug: opt(e.categorySlug),
+				mediaId: opt(e.mediaId),
+				price: opt(e.price),
+				hidden: e.hidden === true,
+			},
+		];
+	});
+}
+
+function pairs<K extends string>(v: unknown, a: K, b: K): Record<K, string>[] {
+	if (!Array.isArray(v)) return [];
+	return v.flatMap((e) => {
+		if (!isObject(e)) return [];
+		const x = str(e[a])?.trim();
+		const y = str(e[b])?.trim();
+		return x && y ? [{ [a]: x, [b]: y } as Record<K, string>] : [];
+	});
+}
 
 export function parseSettings(rows: SettingRow[]): Settings {
 	const raw = new Map(rows.map((r) => [r.key, parseJson(r.value)]));
@@ -252,7 +309,12 @@ export function parseSettings(rows: SettingRow[]): Settings {
 		const body = about.body;
 		if (Array.isArray(body)) s.about.body = body.filter((p): p is string => typeof p === "string" && p.trim() !== "");
 		else if (typeof body === "string" && body.trim()) s.about.body = body.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+		s.about.facts = pairs(about.facts, "value", "label");
+		s.about.steps = pairs(about.steps, "title", "text");
 	}
+
+	const services = raw.get("services");
+	if (Array.isArray(services)) s.services = parseServices(services);
 
 	return s;
 }

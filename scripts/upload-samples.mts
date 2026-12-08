@@ -11,20 +11,23 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { IMAGE_WIDTHS } from "../src/lib/images.ts";
 import { SAMPLE_PROJECTS } from "../src/lib/sample-data.ts";
+import { MRIDUL_PHOTO } from "../src/lib/site-config.ts";
 
 const BUCKET = "mridul-portfolio-media";
 const remote = process.argv.includes("--remote");
 
 const entries: { key: string; file: string }[] = [];
 const missing: string[] = [];
-for (const p of SAMPLE_PROJECTS) {
-	for (const m of p.media) {
-		if (m.kind !== "image") continue;
-		for (const w of IMAGE_WIDTHS) {
-			const file = resolve("sample-media", String(w), basename(m.r2Key));
-			if (existsSync(file)) entries.push({ key: `${w}/${m.r2Key}`, file });
-			else missing.push(file);
-		}
+// Sample project photos, plus the site's own photos (not tied to a project).
+const keys = [
+	...SAMPLE_PROJECTS.flatMap((p) => p.media.flatMap((m) => (m.kind === "image" ? [m.r2Key] : []))),
+	MRIDUL_PHOTO.r2Key,
+];
+for (const key of keys) {
+	for (const w of IMAGE_WIDTHS) {
+		const file = resolve("sample-media", String(w), basename(key));
+		if (existsSync(file)) entries.push({ key: `${w}/${key}`, file });
+		else missing.push(file);
 	}
 }
 if (missing.length) {

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { RollText } from "@/components/fx/RollText";
 import { useEffect, useRef } from "react";
 import { NAV } from "@/lib/site-config";
 import type { MenuCategory, Settings } from "@/lib/types";
@@ -40,7 +41,7 @@ export function SiteMenu({ open, pathname, settings, menuCategories, onClose, on
 					{NAV.map((l, i) => (
 						<li key={l.href} style={{ "--i": i } as React.CSSProperties}>
 							<Link href={l.href} aria-current={l.href === "/portfolios" ? (pathname === l.href ? "page" : undefined) : current(l.href)}>
-								{l.label}
+								<RollText>{l.label}</RollText>
 							</Link>
 							{l.href === "/portfolios" && menuCategories.length > 0 && (
 								<ul className="site-menu__sub">

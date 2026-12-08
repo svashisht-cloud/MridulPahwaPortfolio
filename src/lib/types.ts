@@ -85,12 +85,23 @@ export interface ProjectCard {
 	id: string;
 	slug: string;
 	title: string;
+	client: string | null;
 	category: CategoryRef | null;
 	cover: ImageMedia | null;
+	/** The shoot year (from `shoot_date`), if set. */
+	year: string | null;
+	/** Up to 3 more photos for the hover flip-through; filled only on /work and category grids. */
+	peek: ImageMedia[];
 }
 
 /** A category in the site menu (only those with published work). */
 export type MenuCategory = Pick<Category, "slug" | "name">;
+
+/** One frame of the home film strip: a photo and the project it links to. */
+export interface StripFrame {
+	project: Pick<ProjectCard, "slug" | "title">;
+	image: ImageMedia;
+}
 
 /** One hero panel on the home page: a photo and the project it links to. */
 export interface HeroPanel {
@@ -109,13 +120,33 @@ export interface SocialLink {
 	url: string;
 }
 
+/** One service on /services and in the home marquee (the `services` setting). */
+export interface ServiceItem {
+	id: string; // URL-safe, unique: /services#<id>
+	name: string;
+	summary: string;
+	includes: string[];
+	categorySlug: string | null; // a portfolio category: "See the work" link and fallback photo
+	mediaId: string | null; // its own photo, chosen in the admin
+	price: string | null; // free text, e.g. "From ₹40,000"
+	hidden: boolean;
+}
+
+export interface AboutContent {
+	heading: string;
+	body: string[];
+	facts: { value: string; label: string }[];
+	steps: { title: string; text: string }[];
+}
+
 /** The `settings` table, parsed. Every key has a safe default. */
 export interface Settings {
 	whatsapp: { number: string; message: string };
 	calendlyUrl: string;
 	contactEmail: string;
 	socials: SocialLink[];
-	about: { heading: string; body: string[] };
+	about: AboutContent;
+	services: ServiceItem[];
 }
 
 /** One entry of the client-side search index. */

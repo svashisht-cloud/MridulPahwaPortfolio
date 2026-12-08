@@ -163,9 +163,11 @@ describe("rowToCategory and rowToProjectCard", () => {
 		id: "p1",
 		slug: "s",
 		title: "T",
+		client: "Acme",
 		category_id: "c1",
 		cat_slug: "editorial",
 		cat_name: "Editorial",
+		shoot_date: "2025-10-04",
 		cv_id: "m1",
 		cv_r2_key: "photos/p1/a.jpg",
 		cv_width: 3000,
@@ -179,8 +181,14 @@ describe("rowToCategory and rowToProjectCard", () => {
 
 	it("builds a card with its cover photo", () => {
 		const card = rowToProjectCard(cardRow);
+		expect(card.client).toBe("Acme");
+		expect(rowToProjectCard({ ...cardRow, client: "" }).client).toBeNull();
 		expect(card.category).toEqual({ id: "c1", slug: "editorial", name: "Editorial" });
 		expect(card.cover).toMatchObject({ id: "m1", projectId: "p1", kind: "image", width: 3000, height: 2000, sortOrder: 4 });
+		expect(card.year).toBe("2025");
+		expect(card.peek).toEqual([]);
+		expect(rowToProjectCard({ ...cardRow, shoot_date: null }).year).toBeNull();
+		expect(rowToProjectCard({ ...cardRow, shoot_date: "soon" }).year).toBeNull();
 	});
 
 	it("has a null cover when the project has no photo", () => {
@@ -195,14 +203,30 @@ describe("parseSettings", () => {
 			{ key: "calendly_url", value: '"https://calendly.com/x"' },
 			{ key: "contact_email", value: '"a@b.c"' },
 			{ key: "socials", value: '[{"label":"Instagram","url":"https://instagram.com/x"}]' },
-			{ key: "about", value: '{"heading":"Hello","body":["One","","Two"]}' },
+			{
+				key: "about",
+				value: '{"heading":"Hello","body":["One","","Two"],"facts":[{"value":"8+","label":"Years"},{"value":"","label":"x"}],"steps":[{"title":"Hi","text":"Say hello"}]}',
+			},
+			{
+				key: "services",
+				value: JSON.stringify([
+					{ id: "weddings", name: "Weddings", summary: "S", includes: ["A", " ", 3], categorySlug: "wedding", mediaId: "m1", price: "From 1", hidden: true },
+					{ id: "weddings", name: "Duplicate id" },
+					{ id: "Bad Id", name: "Bad" },
+					{ id: "films", name: "Films" },
+				]),
+			},
 		]);
 		expect(s).toEqual({
 			whatsapp: { number: "910000000000", message: "Hi" },
 			calendlyUrl: "https://calendly.com/x",
 			contactEmail: "a@b.c",
 			socials: [{ label: "Instagram", url: "https://instagram.com/x" }],
-			about: { heading: "Hello", body: ["One", "Two"] },
+			about: { heading: "Hello", body: ["One", "Two"], facts: [{ value: "8+", label: "Years" }], steps: [{ title: "Hi", text: "Say hello" }] },
+			services: [
+				{ id: "weddings", name: "Weddings", summary: "S", includes: ["A"], categorySlug: "wedding", mediaId: "m1", price: "From 1", hidden: true },
+				{ id: "films", name: "Films", summary: "", includes: [], categorySlug: null, mediaId: null, price: null, hidden: false },
+			],
 		});
 	});
 
@@ -223,7 +247,14 @@ describe("parseSettings", () => {
 		expect(parseSettings([{ key: "about", value: JSON.stringify({ body: "One\n\nTwo" }) }]).about).toEqual({
 			heading: "About",
 			body: ["One", "Two"],
+			facts: [],
+			steps: [],
 		});
+	});
+
+	it("uses the default services until a list is saved, and keeps an empty saved list empty", () => {
+		expect(parseSettings([]).services.length).toBeGreaterThan(0);
+		expect(parseSettings([{ key: "services", value: "[]" }]).services).toEqual([]);
 	});
 
 	it("does not share default objects between calls", () => {

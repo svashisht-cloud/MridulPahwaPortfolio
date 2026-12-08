@@ -19,6 +19,7 @@ export function MediaImage({ media, priority = false, sizes = IMAGE_SIZES, class
 	return (
 		<img
 			className={className}
+			data-media-id={media.id}
 			src={imageUrl(media.r2Key, 1200)}
 			srcSet={buildSrcSet(media.r2Key)}
 			sizes={sizes}

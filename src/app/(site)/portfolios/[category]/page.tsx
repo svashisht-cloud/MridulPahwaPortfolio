@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ProjectGrid } from "@/components/ProjectGrid";
+import { WorkBrowser } from "@/components/WorkBrowser";
 import { getCategory, listCategorySlugs } from "@/lib/data";
 
 // Prerendered for every category with published work. A category that gains
@@ -24,12 +24,15 @@ export default async function CategoryPage({ params }: Props) {
 	const data = await getCategory((await params).category);
 	if (!data) notFound();
 	return (
-		<div className="page-column">
-			<p className="page-kicker">
-				<Link href="/portfolios">Portfolios</Link>
-			</p>
-			<h1 className="page-title">{data.category.name}</h1>
-			<ProjectGrid projects={data.projects} />
+		<div className="work-page">
+			<header className="work-page__head">
+				<p className="home-kicker">
+					<Link href="/portfolios">Portfolios</Link>
+				</p>
+				<h1 className="home-headline">{data.category.name}</h1>
+				{data.category.description && <p className="home-lede">{data.category.description}</p>}
+			</header>
+			<WorkBrowser projects={data.projects} />
 		</div>
 	);
 }

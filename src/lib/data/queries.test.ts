@@ -116,6 +116,45 @@ describe("cards, home and categories", () => {
 		expect(db.trips).toBe(1);
 		expect(res!.category.name).toBe("Editorial");
 		expect(res!.projects.map((p) => p.slug)).toEqual(["late-summer-light", "winter-notes"]);
+		for (const p of res!.projects) expect(p.peek.length).toBeGreaterThan(0);
+	});
+
+	it("cards peek at up to 3 more photos, in order, never the cover or a video", async () => {
+		db.trips = 0;
+		const cards = await queryProjectCards(db);
+		expect(db.trips).toBe(1);
+		for (const c of cards) {
+			const p = published.find((x) => x.slug === c.slug)!;
+			const expected = p.media
+				.filter((m) => m.kind === "image" && m.id !== c.cover?.id)
+				.sort((a, b) => a.sortOrder - b.sortOrder)
+				.slice(0, 3)
+				.map((m) => m.id);
+			// The query reads the first 4 photos and drops the cover, so a cover further down leaves 4 to pick from.
+			expect(c.peek.length).toBeLessThanOrEqual(3);
+			expect(c.peek.every((m) => m.kind === "image" && m.id !== c.cover?.id)).toBe(true);
+			if (p.media.findIndex((m) => m.id === c.cover?.id) < 4) expect(c.peek.map((m) => m.id)).toEqual(expected);
+		}
+	});
+});
+
+describe("home film strip", () => {
+	it("takes photos round-robin from featured projects, in home order, within the same round trip", async () => {
+		db.trips = 0;
+		const { strip, slides } = await queryHome(db);
+		expect(db.trips).toBe(1);
+		expect(strip.length).toBeGreaterThan(0);
+		expect(strip.length).toBeLessThanOrEqual(12);
+		// First pass: one photo per featured project, in home order.
+		expect(strip.slice(0, slides.length).map((f) => f.project.slug)).toEqual(slides.slice(0, 12).map((s) => s.slug));
+		const perProject = new Map<string, number>();
+		for (const f of strip) perProject.set(f.project.slug, (perProject.get(f.project.slug) ?? 0) + 1);
+		expect(Math.max(...perProject.values())).toBeLessThanOrEqual(3);
+	});
+
+	it("leaves out projects that aren't featured", async () => {
+		db.sqlite.exec("UPDATE projects SET featured = 0 WHERE slug = 'city-in-may'");
+		expect((await queryHome(db)).strip.some((f) => f.project.slug === "city-in-may")).toBe(false);
 	});
 });
 

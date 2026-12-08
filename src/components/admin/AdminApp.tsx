@@ -7,16 +7,19 @@ import { ADMIN_FLAG_KEY } from "@/lib/theme";
 import { api } from "./api";
 import { ProjectEditor } from "./ProjectEditor";
 import { ProjectList } from "./ProjectList";
+import { SettingsEditor } from "./SettingsEditor";
 
 /**
  * The whole admin, in the browser. /admin is a static shell with no data;
  * everything loads from /api/admin/*, which checks the Access login. Views:
- * /admin (projects) and /admin?project=<id> (editor), switched with
+ * /admin (projects), /admin?project=<id> (editor) and /admin?view=settings
+ * (site settings), switched with
  * history.pushState, which Next keeps in sync with useSearchParams.
  */
 export function AdminApp() {
 	const params = useSearchParams();
 	const projectId = params.get("project");
+	const view = projectId ? "project" : params.get("view") === "settings" ? "settings" : "projects";
 	const [email, setEmail] = useState<string | null>(null);
 	const [pillOn, setPillOn] = useState(true);
 
@@ -42,17 +45,28 @@ export function AdminApp() {
 		} catch {}
 	};
 
-	const go = (id: string | null) => {
-		window.history.pushState(null, "", id ? `/admin?project=${encodeURIComponent(id)}` : "/admin");
+	const navigate = (url: string) => {
+		window.history.pushState(null, "", url);
 		window.scrollTo(0, 0);
 	};
+	const go = (id: string | null) => navigate(id ? `/admin?project=${encodeURIComponent(id)}` : "/admin");
 
 	return (
 		<div className="admin">
 			<header className="admin-bar">
-				<button type="button" className="admin-bar-title" onClick={() => go(null)}>
-					{SITE_NAME} · Admin
-				</button>
+				<div className="admin-row">
+					<button type="button" className="admin-bar-title" onClick={() => go(null)}>
+						{SITE_NAME} · Admin
+					</button>
+					<nav className="admin-tabs" aria-label="Admin sections">
+						<button type="button" aria-current={view !== "settings" ? "page" : undefined} onClick={() => go(null)}>
+							Projects
+						</button>
+						<button type="button" aria-current={view === "settings" ? "page" : undefined} onClick={() => navigate("/admin?view=settings")}>
+							Site settings
+						</button>
+					</nav>
+				</div>
 				<nav className="admin-row">
 					<a className="admin-link" href="/" target="_blank" rel="noreferrer">
 						View site ↗
@@ -74,7 +88,13 @@ export function AdminApp() {
 				</nav>
 			</header>
 			<main className="admin-main">
-				{projectId ? <ProjectEditor key={projectId} id={projectId} onBack={() => go(null)} /> : <ProjectList onOpen={go} />}
+				{view === "project" && projectId ? (
+					<ProjectEditor key={projectId} id={projectId} onBack={() => go(null)} />
+				) : view === "settings" ? (
+					<SettingsEditor />
+				) : (
+					<ProjectList onOpen={go} />
+				)}
 			</main>
 		</div>
 	);

@@ -2,7 +2,7 @@
  * Admin input -> clean values. Pure and shared by the admin UI (to show errors
  * early) and the API (the real check). Unknown fields are ignored.
  */
-import type { Credit, MediaLayout, ProjectStatus } from "../types";
+import type { Credit, MediaLayout, ProjectStatus, Settings } from "../types";
 
 export type Errors = Record<string, string>;
 
@@ -180,4 +180,143 @@ export function parseCategoryName(raw: unknown): { name?: string; error?: string
 	if (!name) return { error: "Name is required." };
 	if (!slugify(name)) return { error: "Use at least one letter or number." };
 	return { name };
+}
+
+// ---------- site settings ----------
+
+/** Labels the site has an icon for (src/components/SocialIcon.tsx). Others show as text. */
+export const SOCIAL_PRESETS = ["Instagram", "YouTube", "Facebook", "LinkedIn", "Vimeo", "Behance", "TikTok", "X"] as const;
+
+export const SETTINGS_LIMITS = {
+	socials: 10,
+	services: 12,
+	includes: 8,
+	paragraphs: 8,
+	facts: 4,
+	steps: 4,
+} as const;
+
+export type SettingsPatch = Partial<Pick<Settings, "whatsapp" | "calendlyUrl" | "contactEmail" | "socials" | "services" | "about">>;
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function isHttpsUrl(s: string): boolean {
+	try {
+		return new URL(s).protocol === "https:";
+	} catch {
+		return false;
+	}
+}
+
+/** Required-or-empty trimmed string; undefined when not a string. */
+const plain = (v: unknown, max: number): string | undefined => (typeof v === "string" ? v.trim().slice(0, max) : undefined);
+
+/** Lines from an array or a newline-separated string. */
+function lines(v: unknown, maxLines: number, maxLen: number): string[] {
+	const list = Array.isArray(v) ? v : typeof v === "string" ? v.split("\n") : [];
+	return list
+		.flatMap((x) => (typeof x === "string" && x.trim() ? [x.trim().slice(0, maxLen)] : []))
+		.slice(0, maxLines);
+}
+
+/**
+ * The fields present in `raw` (any of whatsapp, calendlyUrl, contactEmail,
+ * socials, services, about), cleaned. An empty contact value hides it on the
+ * site. `errors` is keyed by field path, e.g. `socials.2.url`.
+ */
+export function parseSettingsPatch(raw: unknown): { data: SettingsPatch; errors: Errors } {
+	const data: SettingsPatch = {};
+	const errors: Errors = {};
+	if (!isObject(raw)) return { data, errors: { form: "Invalid request." } };
+
+	if (raw.whatsapp !== undefined) {
+		const w = isObject(raw.whatsapp) ? raw.whatsapp : {};
+		const number = (plain(w.number, 40) ?? "").replace(/[\s()+.-]/g, "");
+		if (number && !/^\d{8,15}$/.test(number)) errors["whatsapp.number"] = "Use the full number with country code, digits only (e.g. 919876543210).";
+		data.whatsapp = { number, message: plain(w.message, 500) ?? "" };
+	}
+
+	if (raw.calendlyUrl !== undefined) {
+		const url = plain(raw.calendlyUrl, 500) ?? "";
+		let host = "";
+		try {
+			host = new URL(url).hostname;
+		} catch {}
+		if (url && (!isHttpsUrl(url) || !(host === "calendly.com" || host.endsWith(".calendly.com"))))
+			errors.calendlyUrl = "Paste your Calendly link, e.g. https://calendly.com/your-name/intro-call.";
+		data.calendlyUrl = url;
+	}
+
+	if (raw.contactEmail !== undefined) {
+		const email = plain(raw.contactEmail, 200) ?? "";
+		if (email && !EMAIL_RE.test(email)) errors.contactEmail = "That email address doesn't look right.";
+		data.contactEmail = email;
+	}
+
+	if (raw.socials !== undefined) {
+		if (!Array.isArray(raw.socials)) errors.socials = "Invalid list.";
+		else if (raw.socials.length > SETTINGS_LIMITS.socials) errors.socials = `At most ${SETTINGS_LIMITS.socials} links.`;
+		else {
+			data.socials = raw.socials.map((e, i) => {
+				const o = isObject(e) ? e : {};
+				const label = plain(o.label, 40) ?? "";
+				const url = plain(o.url, 500) ?? "";
+				if (!label) errors[`socials.${i}.label`] = "Pick or type a name.";
+				if (!isHttpsUrl(url)) errors[`socials.${i}.url`] = "Use a full link starting with https://";
+				return { label, url };
+			});
+		}
+	}
+
+	if (raw.services !== undefined) {
+		if (!Array.isArray(raw.services)) errors.services = "Invalid list.";
+		else if (raw.services.length > SETTINGS_LIMITS.services) errors.services = `At most ${SETTINGS_LIMITS.services} services.`;
+		else {
+			const ids = new Set<string>();
+			data.services = raw.services.map((e, i) => {
+				const o = isObject(e) ? e : {};
+				const name = plain(o.name, 60) ?? "";
+				if (!name) errors[`services.${i}.name`] = "Give the service a name.";
+				// Keep a valid existing id (so shared /services#links keep working); else make one from the name.
+				const base = slugify(name) || `service-${i + 1}`;
+				let id = typeof o.id === "string" && SLUG_RE.test(o.id) && !ids.has(o.id) ? o.id : base;
+				for (let n = 2; ids.has(id); n++) id = `${base}-${n}`;
+				ids.add(id);
+				const categorySlug = typeof o.categorySlug === "string" && SLUG_RE.test(o.categorySlug) ? o.categorySlug : null;
+				const mediaId = typeof o.mediaId === "string" && ID_RE.test(o.mediaId) ? o.mediaId : null;
+				return {
+					id,
+					name,
+					summary: plain(o.summary, 400) ?? "",
+					includes: lines(o.includes, SETTINGS_LIMITS.includes, 120),
+					categorySlug,
+					mediaId,
+					price: plain(o.price, 60) || null,
+					hidden: o.hidden === true,
+				};
+			});
+		}
+	}
+
+	if (raw.about !== undefined) {
+		const a = isObject(raw.about) ? raw.about : {};
+		const heading = plain(a.heading, 120) ?? "";
+		if (!heading) errors["about.heading"] = "Add a heading.";
+		const body = lines(a.body, SETTINGS_LIMITS.paragraphs, 2000);
+		const pairList = <K extends string>(v: unknown, max: number, k1: K, k2: K, len1: number, len2: number) =>
+			(Array.isArray(v) ? v : []).slice(0, max).flatMap((e) => {
+				const o = isObject(e) ? e : {};
+				const x = plain(o[k1], len1) ?? "";
+				const y = plain(o[k2], len2) ?? "";
+				return x && y ? [{ [k1]: x, [k2]: y } as Record<K, string>] : [];
+			});
+		data.about = {
+			heading,
+			body,
+			facts: pairList(a.facts, SETTINGS_LIMITS.facts, "value", "label", 20, 60),
+			steps: pairList(a.steps, SETTINGS_LIMITS.steps, "title", "text", 60, 400),
+		};
+	}
+
+	return { data, errors };
 }

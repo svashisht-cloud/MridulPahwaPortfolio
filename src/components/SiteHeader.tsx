@@ -81,6 +81,7 @@ export function SiteHeader({ settings, menuCategories }: { settings: Settings; m
 							ref={menuBtn}
 							type="button"
 							className="site-header__menu-btn"
+							data-magnetic
 							aria-expanded={menuOpen}
 							aria-controls="site-menu"
 							onClick={() => setMenuOpen((o) => !o)}

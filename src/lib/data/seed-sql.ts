@@ -4,6 +4,7 @@
  * database that holds sample data.
  */
 import type { Category, ProjectWithMedia, Settings } from "../types";
+import { SETTING_KEYS } from "./mappers.ts"; // .ts: scripts/seed.mts runs this file in plain Node
 
 type Value = string | number | boolean | null | undefined;
 
@@ -22,14 +23,11 @@ function insert(table: string, row: Record<string, Value>): string {
 	return `INSERT INTO ${table} (${cols.join(", ")}) VALUES (${cols.map((c) => sqlValue(row[c])).join(", ")});`;
 }
 
-export function settingsToRows(s: Settings): { key: string; value: string }[] {
-	return [
-		{ key: "whatsapp", value: JSON.stringify(s.whatsapp) },
-		{ key: "calendly_url", value: JSON.stringify(s.calendlyUrl) },
-		{ key: "contact_email", value: JSON.stringify(s.contactEmail) },
-		{ key: "socials", value: JSON.stringify(s.socials) },
-		{ key: "about", value: JSON.stringify(s.about) },
-	];
+/** Rows for the fields present (all of them for a full Settings). */
+export function settingsToRows(s: Partial<Settings>): { key: string; value: string }[] {
+	return (Object.keys(SETTING_KEYS) as (keyof Settings)[]).flatMap((field) =>
+		s[field] === undefined ? [] : [{ key: SETTING_KEYS[field], value: JSON.stringify(s[field]) }],
+	);
 }
 
 export function buildSeedSql(input: {

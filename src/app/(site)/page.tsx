@@ -1,38 +1,58 @@
-import Link from "next/link";
 import { HomeHero } from "@/components/HomeHero";
 import { Marquee } from "@/components/Marquee";
-import { MediaImage } from "@/components/MediaImage";
-import { FULL_BLEED_SIZES } from "@/lib/images";
-import { getHome } from "@/lib/data";
-import { SERVICES } from "@/lib/site-config";
+import { AboutTeaser } from "@/components/home/AboutTeaser";
+import { FeaturedProjects } from "@/components/home/FeaturedProjects";
+import { HomeCta } from "@/components/home/HomeCta";
+import { HomeIntro } from "@/components/home/HomeIntro";
+import { HomeStrip } from "@/components/home/HomeStrip";
+import { PartnerSection } from "@/components/home/PartnerSection";
+import { StackHeights } from "@/components/home/StackHeights";
+import { STACK_SCRIPT, StackSection } from "@/components/home/StackSection";
+import { getHome, getSettings } from "@/lib/data";
+import { serviceLinks } from "@/lib/services";
 
 /**
- * Home: the hero (2–3 photos side by side), the "what I shoot" band, then one
- * full-screen slide per featured project (its cover), in home order. Slides are
- * sticky, so each one slides up over the previous as you scroll.
+ * Home, as a pitch: hero, then "what I do" (with the services marquee on
+ * top), featured projects, a film strip to drag through, partner up, "it's me" and the closing call to
+ * action. The sections are a card stack: each slides up over the one before
+ * while that one drifts up and dims (`.stack` in globals.css).
  */
 export default async function HomePage() {
-	const { slides, hero } = await getHome();
+	// getSettings() shares the layout's chrome query: no extra round trip.
+	const [{ slides, hero, strip }, settings] = await Promise.all([getHome(), getSettings()]);
+	// Layers are numbered in page order (their scroll timelines depend on it).
+	let n = 0;
 
 	return (
-		<>
-			<HomeHero panels={hero} />
-			<Marquee id="what-i-shoot" items={SERVICES} label="What I shoot" />
-			<div className="home-slides">
-				{slides.map((project) => (
-					<section key={project.id} className="home-slide" aria-label={project.title}>
-						<MediaImage media={project.cover!} sizes={FULL_BLEED_SIZES} className="home-slide__img" alt="" />
-						<div className="home-slide__scrim" aria-hidden="true" />
-						<h2 className="home-slide__title">
-							<Link href={`/work/${project.slug}`}>
-								<span aria-hidden="true">- </span>
-								{project.title}
-								<span aria-hidden="true"> -</span>
-							</Link>
-						</h2>
-					</section>
-				))}
-			</div>
-		</>
+		<div className="stack">
+			<StackHeights />
+			<StackSection index={++n} tone="hero">
+				<HomeHero panels={hero} />
+			</StackSection>
+			<StackSection index={++n} tone="paper" aria-label="What I do">
+				<Marquee id="what-i-shoot" items={serviceLinks(settings.services)} label="What I shoot" />
+				<HomeIntro />
+			</StackSection>
+			{slides.length > 0 && (
+				<StackSection index={++n} tone="alt" aria-label="Featured projects">
+					<FeaturedProjects projects={slides} />
+				</StackSection>
+			)}
+			{strip.length > 2 && (
+				<StackSection index={++n} tone="paper" aria-label="Film strip">
+					<HomeStrip frames={strip} />
+				</StackSection>
+			)}
+			<StackSection index={++n} tone="sunset" aria-label="Work together">
+				<PartnerSection />
+			</StackSection>
+			<StackSection index={++n} tone="alt" aria-label="About me">
+				<AboutTeaser />
+			</StackSection>
+			<StackSection index={++n} tone="terracotta" aria-label="Get in touch">
+				<HomeCta />
+			</StackSection>
+			<script dangerouslySetInnerHTML={{ __html: STACK_SCRIPT }} />
+		</div>
 	);
 }
