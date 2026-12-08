@@ -1,5 +1,6 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { contactEmailText, oneLine, parseContact } from "@/lib/contact";
+import { readJsonBody } from "@/lib/json-body";
 
 /**
  * POST /api/contact: validate, then email the enquiry to Mridul through the
@@ -7,18 +8,9 @@ import { contactEmailText, oneLine, parseContact } from "@/lib/contact";
  * one JSON parse and one binding call.
  */
 export async function POST(request: Request) {
-	if (!request.headers.get("content-type")?.includes("application/json")) {
-		return Response.json({ error: "Expected JSON." }, { status: 415 });
-	}
-	const length = Number(request.headers.get("content-length") ?? 0);
-	if (length > 20_000) return Response.json({ error: "Message too large." }, { status: 413 });
-
-	let raw: unknown;
-	try {
-		raw = await request.json();
-	} catch {
-		return Response.json({ error: "Invalid request." }, { status: 400 });
-	}
+	const body = await readJsonBody(request, 20_000);
+	if (!body.ok) return Response.json({ error: body.status === 413 ? "Message too large." : body.error }, { status: body.status });
+	const raw = body.value;
 
 	const { data, errors } = parseContact(raw);
 	// Honeypot filled: pretend success so bots learn nothing.

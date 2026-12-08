@@ -11,6 +11,7 @@ import { ProjectEditor } from "./ProjectEditor";
 import { ProjectList } from "./ProjectList";
 import { ReviewsEditor } from "./ReviewsEditor";
 import { ServicesEditor, SettingsEditor } from "./SettingsEditor";
+import { uploadsInProgress } from "./Uploader";
 
 /**
  * The whole admin, in the browser. /admin is a static shell with no data;
@@ -59,6 +60,8 @@ export function AdminApp() {
 	};
 
 	const navigate = (url: string) => {
+		// Switching tabs unmounts the uploader, and the files still waiting would be lost.
+		if (uploadsInProgress() && !window.confirm("Photos are still uploading. Leave anyway? The ones not finished will be lost.")) return;
 		window.history.pushState(null, "", url);
 		window.scrollTo(0, 0);
 	};

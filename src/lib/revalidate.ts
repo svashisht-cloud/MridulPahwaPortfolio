@@ -19,6 +19,10 @@ export function pathsForProject(
 		"/portfolios",
 		"/services",
 		"/search-index.json",
+		// Pages that show project titles, links or covers: the About polaroids, review cards, the review form's picks.
+		"/about",
+		"/reviews",
+		"/review",
 		...(project.category ? [`/portfolios/${project.category.slug}`] : []),
 		...relatedTo.map((p) => `/work/${p.slug}`),
 	];

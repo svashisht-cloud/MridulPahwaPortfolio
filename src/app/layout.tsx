@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { Archivo, JetBrains_Mono, Permanent_Marker, Raleway } from "next/font/google";
-import { SITE_NAME } from "@/lib/site-config";
+import { SITE_NAME, SITE_URL } from "@/lib/site-config";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
@@ -33,6 +33,7 @@ const brush = Permanent_Marker({
 });
 
 export const metadata: Metadata = {
+	metadataBase: new URL(SITE_URL),
 	title: { default: `${SITE_NAME}: Photography & Film`, template: `%s | ${SITE_NAME}` },
 	description: "Photography and videography portfolio.",
 };

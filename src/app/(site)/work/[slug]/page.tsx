@@ -26,7 +26,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const data = await getProject((await params).slug);
 	if (!data) return {};
 	const { project } = data;
-	const cover = project.media.find((m) => m.id === project.coverMediaId);
+	// The same cover the cards use: the chosen one, else the first photo.
+	const cover = project.media.find((m) => m.id === project.coverMediaId && m.kind === "image") ?? project.media.find((m) => m.kind === "image");
 	return {
 		title: project.title,
 		description: project.description ?? undefined,

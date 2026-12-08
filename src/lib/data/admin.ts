@@ -187,6 +187,11 @@ export async function adminUpdateProject(db: Db, id: string, patch: ProjectPatch
 		if (!check?.category_ok) throw new ValidationError({ categoryId: "Unknown category." });
 		if (!check.cover_ok) throw new ValidationError({ coverMediaId: "Unknown photo." });
 	}
+	// A published project needs at least one photo (its cover on every card).
+	if (patch.status === "published") {
+		const photo = await db.prepare(`SELECT 1 AS ok FROM media WHERE project_id = ?1 AND kind = 'image' LIMIT 1`).bind(id).first();
+		if (!photo) throw new ValidationError({ status: "Add a photo before publishing." });
+	}
 	try {
 		const row = await db
 			.prepare(`UPDATE projects SET ${sets.join(", ")} WHERE id = ?1 RETURNING id`)
@@ -280,8 +285,18 @@ export async function adminUpdateMedia(db: Db, id: string, patch: MediaPatch): P
 
 /** Deletes one media row (clearing it as a cover). Returns its project and R2 key, or null. */
 export async function adminDeleteMedia(db: Db, id: string): Promise<{ projectId: string; r2Key: string | null } | null> {
+	const last = await db
+		.prepare(
+			`SELECT 1 AS last FROM media m JOIN projects p ON p.id = m.project_id
+			 WHERE m.id = ?1 AND m.kind = 'image' AND p.status = 'published'
+			   AND NOT EXISTS (SELECT 1 FROM media o WHERE o.project_id = m.project_id AND o.kind = 'image' AND o.id <> m.id)`,
+		)
+		.bind(id)
+		.first();
+	if (last) throw new ValidationError({ media: "This is the project's only photo. Unpublish the project first, or add another photo." });
 	const [, , deleted] = await db.batch([
-		db.prepare(`UPDATE projects SET cover_media_id = NULL, updated_at = ${NOW}
+		// The chosen cover is cleared only if it is this photo.
+		db.prepare(`UPDATE projects SET cover_media_id = CASE WHEN cover_media_id = ?1 THEN NULL ELSE cover_media_id END, updated_at = ${NOW}
 		            WHERE id = (SELECT project_id FROM media WHERE id = ?1)`).bind(id),
 		db.prepare(`UPDATE categories SET cover_media_id = NULL WHERE cover_media_id = ?1`).bind(id),
 		db.prepare(`DELETE FROM media WHERE id = ?1 RETURNING project_id, r2_key`).bind(id),
@@ -442,19 +457,22 @@ export async function adminReorderCategories(db: Db, ids: string[]): Promise<voi
 	await db.batch(ids.map((id, i) => db.prepare(`UPDATE categories SET sort_order = ?1 WHERE id = ?2`).bind(i, id)));
 }
 
-/** What a publish of this project touches: its slug, status, category and the projects listing it as related. */
+/** What a publish of this project touches: its slug, status, category, the projects listing it as related and its review links. */
 export interface PublishState {
 	slug: string;
 	published: boolean;
 	category: { slug: string } | null;
 	relatedTo: { slug: string }[];
+	/** Codes of its active review links: their pages show its title and cover, even while it's a draft. */
+	reviewCodes: string[];
 }
 
 export async function adminPublishState(db: Db, id: string): Promise<PublishState | null> {
-	const [projectRes, listRes] = await db.batch([
+	const [projectRes, listRes, linkRes] = await db.batch([
 		db.prepare(`SELECT p.slug, p.status, c.slug AS cat_slug FROM projects p
 		            LEFT JOIN categories c ON c.id = p.category_id WHERE p.id = ?1`).bind(id),
 		db.prepare(`SELECT id, slug FROM projects WHERE status = 'published' ORDER BY sort_order, id`),
+		db.prepare(`SELECT code FROM review_links WHERE project_id = ?1 AND active = 1`).bind(id),
 	]);
 	const row = (projectRes.results as { slug: string; status: string; cat_slug: string | null }[])[0];
 	if (!row) return null;
@@ -465,6 +483,7 @@ export async function adminPublishState(db: Db, id: string): Promise<PublishStat
 		published: row.status === "published",
 		category: row.cat_slug ? { slug: row.cat_slug } : null,
 		relatedTo: relatedTo.map((p) => ({ slug: p.slug })),
+		reviewCodes: (linkRes.results as { code: string }[]).map((r) => r.code),
 	};
 }
 
@@ -536,7 +555,10 @@ export async function adminGetSettings(db: Db): Promise<{ settings: Settings; ph
 		const m = rowToMedia(r);
 		if (m?.kind === "image") photos[m.id] = m;
 	}
-	return { settings: parseSettings(settingRes.results as SettingRow[]), photos };
+	const settings = parseSettings(settingRes.results as SettingRow[]);
+	// A service whose photo was deleted shows as "no photo chosen", so the editor flags that service.
+	settings.services = settings.services.map((s) => (s.mediaId && !photos[s.mediaId] ? { ...s, mediaId: null } : s));
+	return { settings, photos };
 }
 
 /** Saves the fields in `patch` (already validated). Service photos must exist. One batch. */
@@ -547,7 +569,12 @@ export async function adminSetSettings(db: Db, patch: SettingsPatch): Promise<vo
 			.prepare(`SELECT id FROM media WHERE kind = 'image' AND id IN (${mediaIds.map((_, i) => `?${i + 1}`).join(", ")})`)
 			.bind(...mediaIds)
 			.all<{ id: string }>();
-		if (results.length !== mediaIds.length) throw new ValidationError({ services: "One of the chosen photos no longer exists." });
+		const found = new Set(results.map((r) => r.id));
+		const errors: Record<string, string> = {};
+		(patch.services ?? []).forEach((s, i) => {
+			if (s.mediaId && !found.has(s.mediaId)) errors[`services.${i}.mediaId`] = "This photo was deleted. Choose another.";
+		});
+		if (Object.keys(errors).length > 0) throw new ValidationError({ services: "A chosen photo no longer exists.", ...errors });
 	}
 	const rows = settingsToRows(patch);
 	if (rows.length === 0) return;

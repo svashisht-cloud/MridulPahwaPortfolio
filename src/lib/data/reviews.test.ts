@@ -3,6 +3,7 @@ import { parseReview } from "../reviews";
 import { ValidationError } from "./admin";
 import { queryHome, queryProject } from "./queries";
 import {
+	ExpiredLinkError,
 	TooManyReviewsError,
 	adminCreateReview,
 	adminCreateReviewLink,
@@ -45,6 +46,13 @@ describe("public reviews", () => {
 		expect((await queryHome(db)).reviews.map((r) => r.id)).toEqual(["sample-review-1"]);
 	});
 
+	it("an approved review without the customer's permission never shows", async () => {
+		await adminUpdateReview(db, "sample-review-1", { consent: false });
+		expect((await queryReviews(db)).map((r) => r.id)).not.toContain("sample-review-1");
+		expect((await queryHome(db)).reviews.map((r) => r.id)).not.toContain("sample-review-1");
+		expect((await queryProject(db, "late-summer-light"))?.reviews.map((r) => r.id)).not.toContain("sample-review-1");
+	});
+
 	it("a project page gets its own reviews", async () => {
 		const data = await queryProject(db, "the-gathering");
 		expect(data?.reviews.map((r) => r.id)).toEqual(["sample-review-2"]);
@@ -66,6 +74,13 @@ describe("the review form", () => {
 		const [r] = (await adminListReviews(db)).filter((x) => x.status === "new");
 		expect(r).toMatchObject({ name: "Riya", source: "form", projectId: "sample-winter-notes", linkId: link.id, consent: true, featured: false });
 		expect((await adminListReviewLinks(db))[0].reviewCount).toBe(1);
+	});
+
+	it("refuses a switched-off link instead of losing its project", async () => {
+		const link = await adminCreateReviewLink(db, { projectId: "sample-winter-notes", label: null });
+		await adminSetReviewLinkActive(db, link.id, false);
+		await expect(insertFormReview(db, form({ code: link.code }))).rejects.toBeInstanceOf(ExpiredLinkError);
+		expect((await adminListReviews(db)).some((r) => r.status === "new")).toBe(false);
 	});
 
 	it("refuses when too many reviews are waiting", async () => {
@@ -92,6 +107,16 @@ describe("admin reviews", () => {
 		expect(await adminDeleteReview(db, id)).toBe(true);
 		expect(await adminGetReview(db, id)).toBeNull();
 		expect(await adminDeleteReview(db, id)).toBe(false);
+	});
+
+	it("re-saving a review already on home keeps its place; a newly featured one goes last", async () => {
+		const order = async () => (await queryHome(db)).reviews.map((r) => r.id);
+		const before = await order();
+		await adminUpdateReview(db, before[0], { featured: true, body: "Edited" });
+		expect(await order()).toEqual(before);
+		const id = await adminCreateReview(db, { name: "Maya", body: "Thanks", status: "approved", featured: false });
+		await adminUpdateReview(db, id, { featured: true });
+		expect((await order()).at(-1)).toBe(id);
 	});
 
 	it("rejects a project that doesn't exist", async () => {

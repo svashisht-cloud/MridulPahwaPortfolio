@@ -269,10 +269,7 @@ function ReviewItem({
 			</li>
 		);
 
-	const approve = () => {
-		if (!r.consent && !window.confirm("The customer didn't tick permission to show their review. Approve anyway? (Best to ask them first.)")) return;
-		void onPatch({ status: "approved" }, "Approved. It's on the site within a few seconds.");
-	};
+	const approve = () => void onPatch({ status: "approved" }, "Approved. It's on the site within a few seconds.");
 
 	return (
 		<li className="admin-review" data-status={r.status}>
@@ -297,7 +294,15 @@ function ReviewItem({
 					</>
 				)}
 			</p>
-			{!r.consent && <p className="admin-review-warn">The customer didn&apos;t tick permission to show this on the site.</p>}
+			{!r.consent && (
+				<div className="admin-review-warn">
+					<p>The customer didn&apos;t tick permission to show this on the site, so it can&apos;t be approved. If they&apos;ve said yes since (on WhatsApp, say), record it:</p>
+					<label className="admin-check">
+						<input type="checkbox" checked={false} onChange={() => void onPatch({ consent: true }, "Permission recorded. You can approve it now.")} />
+						They gave permission to show it
+					</label>
+				</div>
+			)}
 			<div className="admin-row admin-review-actions">
 				<label className="admin-review-project">
 					<span className="admin-hint">Project</span>
@@ -316,7 +321,7 @@ function ReviewItem({
 				</label>
 				{project?.status === "draft" && r.status === "approved" && <span className="admin-hint">Shows on the project once it is published.</span>}
 				{r.status !== "approved" && (
-					<button type="button" className="admin-btn admin-btn-primary" onClick={approve}>
+					<button type="button" className="admin-btn admin-btn-primary" onClick={approve} disabled={!r.consent} title={r.consent ? undefined : "Needs the customer's permission first"}>
 						Approve
 					</button>
 				)}
@@ -353,6 +358,7 @@ interface FormState {
 	email: string;
 	projectId: string;
 	featured: boolean;
+	consent: boolean;
 }
 
 function ReviewForm({
@@ -374,11 +380,13 @@ function ReviewForm({
 		name: initial?.name ?? "",
 		event: initial?.event ?? "",
 		city: initial?.city ?? "",
-		rating: initial?.rating ?? 5,
+		// A new review starts at 5 stars; an existing one keeps what it has, "no rating" included.
+		rating: initial ? initial.rating : 5,
 		body: initial?.body ?? "",
 		email: initial?.email ?? "",
 		projectId: initial?.projectId ?? "",
 		featured: initial?.featured ?? false,
+		consent: initial?.consent ?? true,
 	});
 	const [errors, setErrors] = useState<Record<string, string>>({});
 	const [busy, setBusy] = useState(false);
@@ -394,7 +402,27 @@ function ReviewForm({
 				setErrors({});
 				setError(null);
 				try {
-					await onSubmit({ ...f, projectId: f.projectId || null, ...(initial ? {} : { status: "approved", consent: true }) });
+					const all: Record<string, unknown> = { ...f, projectId: f.projectId || null };
+					if (!initial) {
+						await onSubmit({ ...all, status: "approved", consent: true });
+					} else {
+						// Only what changed, so a typo fix can't move the review or touch its stars.
+						const was: Record<string, unknown> = {
+							name: initial.name,
+							event: initial.event ?? "",
+							city: initial.city ?? "",
+							rating: initial.rating,
+							body: initial.body,
+							email: initial.email ?? "",
+							projectId: initial.projectId,
+							featured: initial.featured,
+							consent: initial.consent,
+						};
+						const changed = Object.fromEntries(Object.entries(all).filter(([k, v]) => v !== was[k]));
+						// Taking permission back also takes an approved review off the site.
+						if (changed.consent === false && initial.status === "approved") changed.status = "hidden";
+						await onSubmit(changed);
+					}
 				} catch (err) {
 					if (err instanceof ApiError) setErrors(err.errors);
 					setError(err instanceof Error ? err.message : "Couldn't save.");
@@ -464,6 +492,12 @@ function ReviewForm({
 				<label className="admin-check">
 					<input type="checkbox" checked={f.featured} onChange={(e) => set({ featured: e.target.checked })} />
 					Show on home
+				</label>
+			)}
+			{initial && (
+				<label className="admin-check">
+					<input type="checkbox" checked={f.consent} onChange={(e) => set({ consent: e.target.checked })} />
+					The customer gave permission to show it
 				</label>
 			)}
 			{error && (

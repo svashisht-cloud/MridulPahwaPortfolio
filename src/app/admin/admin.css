@@ -977,6 +977,10 @@ html[data-admin-theme="dark"] .admin-theme-sun {
 	color: var(--admin-danger);
 	font-size: 13px;
 }
+.admin-review-warn .admin-check {
+	margin-top: 6px;
+	color: var(--admin-ink);
+}
 .admin-review-project {
 	display: inline-flex;
 	align-items: center;

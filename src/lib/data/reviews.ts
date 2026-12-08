@@ -10,7 +10,7 @@ import { ValidationError } from "./admin";
 import { rowToMedia } from "./mappers";
 import type { Db, Stmt } from "./queries";
 
-/** Public review columns, with the project (only if published) and its cover. */
+/** Public review columns, with the project (only if published) and its cover. Only approved reviews the customer agreed to show. */
 const PUBLIC_SELECT = `
 SELECT r.id, r.name, r.event, r.city, r.rating, r.body, r.created_at,
        p.id AS p_id, p.slug AS p_slug, p.title AS p_title,
@@ -22,7 +22,7 @@ LEFT JOIN media m ON m.id = COALESCE(
 	(SELECT id FROM media WHERE id = p.cover_media_id AND project_id = p.id AND kind = 'image'),
 	(SELECT id FROM media WHERE project_id = p.id AND kind = 'image' ORDER BY sort_order, id LIMIT 1)
 )
-WHERE r.status = 'approved'`;
+WHERE r.status = 'approved' AND r.consent = 1`;
 
 interface PublicRow {
 	id: string;
@@ -150,24 +150,32 @@ export async function queryReviewLinkCodes(db: Db): Promise<string[]> {
 
 export class TooManyReviewsError extends Error {}
 
-/** Stores a review from the form as "new". Refuses when too many are waiting (a flood). */
+/** The review came through a link that has since been switched off or deleted. */
+export class ExpiredLinkError extends Error {}
+
+/**
+ * Stores a review from the form as "new", attached to its link's project.
+ * One statement, so the "too many waiting" cap and the link check hold even
+ * when reviews arrive at the same moment. Refuses (and stores nothing) when
+ * too many are waiting or when its link is no longer active.
+ */
 export async function insertFormReview(db: Db, d: ReviewInput, now = new Date().toISOString()): Promise<string> {
-	const [countRes, linkRes] = await db.batch([
-		db.prepare(`SELECT COUNT(*) AS n FROM reviews WHERE status = 'new'`),
-		db.prepare(`SELECT id, project_id FROM review_links WHERE code = ?1 AND active = 1`).bind(d.code ?? ""),
-	]);
-	const waiting = (countRes.results[0] as { n: number } | undefined)?.n ?? 0;
-	if (waiting >= REVIEW_LIMITS.maxNew) throw new TooManyReviewsError();
-	const link = linkRes.results[0] as { id: string; project_id: string | null } | undefined;
 	const id = crypto.randomUUID();
-	await db
+	const { results } = await db
 		.prepare(
 			`INSERT INTO reviews (id, name, email, event, city, rating, body, project_id, status, featured, sort_order, consent, source, link_id, created_at, updated_at)
-			 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, 'new', 0, 0, ?9, 'form', ?10, ?11, ?11)`,
+			 SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, l.project_id, 'new', 0, 0, ?8, 'form', l.id, ?9, ?9
+			 FROM (SELECT 1) LEFT JOIN review_links l ON l.code = ?10 AND l.active = 1
+			 WHERE (SELECT COUNT(*) FROM reviews WHERE status = 'new') < ?11 AND (?10 IS NULL OR l.id IS NOT NULL)
+			 RETURNING id`,
 		)
-		.bind(id, d.name, d.email, d.event, d.city, d.rating, d.body, link?.project_id ?? null, d.consent ? 1 : 0, link?.id ?? null, now)
+		.bind(id, d.name, d.email, d.event, d.city, d.rating, d.body, d.consent ? 1 : 0, now, d.code ?? null, REVIEW_LIMITS.maxNew)
 		.all();
-	return id;
+	if (results.length > 0) return id;
+	// Nothing stored: say why (rare, so the extra read is fine).
+	const waiting = await db.prepare(`SELECT COUNT(*) AS n FROM reviews WHERE status = 'new'`).first<{ n: number }>();
+	if ((waiting?.n ?? 0) >= REVIEW_LIMITS.maxNew) throw new TooManyReviewsError();
+	throw new ExpiredLinkError();
 }
 
 // ---------- admin ----------
@@ -285,7 +293,8 @@ export async function adminUpdateReview(db: Db, id: string, p: ReviewPatch, now 
 		values.push(typeof v === "boolean" ? (v ? 1 : 0) : v);
 		sets.push(`${col} = ?${values.length}`);
 	}
-	if (p.featured === true) sets.push(`sort_order = (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM reviews)`);
+	// Only a review newly put on home goes to the end; re-saving one already there keeps its place.
+	if (p.featured === true) sets.push(`sort_order = CASE WHEN featured = 1 THEN sort_order ELSE (SELECT COALESCE(MAX(sort_order), 0) + 1 FROM reviews) END`);
 	values.push(now);
 	sets.push(`updated_at = ?${values.length}`);
 	values.push(id);

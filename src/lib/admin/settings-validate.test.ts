@@ -97,13 +97,13 @@ describe("parseSettingsPatch", () => {
 
 describe("parseSettingsPatch: trusted and Google link", () => {
 	const KEY = "photos/site/0b4c2f9e-8f1a-4d2b-9c3e-1a2b3c4d5e6f.webp";
-	it("cleans items, keeps good logos, drops bad ones", () => {
+	it("cleans items and keeps good logos", () => {
 		const { data, errors } = parseSettingsPatch({
 			trusted: {
 				heading: "",
 				items: [
 					{ id: "a", name: " The Grand ", url: "https://grand.example", logo: { r2Key: KEY, width: 600.4, height: 200 } },
-					{ id: "a", name: "Vogue", url: "", logo: { r2Key: "photos/p1/x.webp", width: 1, height: 1 } },
+					{ id: "a", name: "Vogue", url: "", logo: null },
 				],
 			},
 		});
@@ -115,6 +115,14 @@ describe("parseSettingsPatch: trusted and Google link", () => {
 				{ id: "t-2", name: "Vogue", url: null, logo: null },
 			],
 		});
+	});
+	it("refuses a malformed list or logo instead of treating it as empty (an empty list deletes the logos)", () => {
+		expect(parseSettingsPatch({ trusted: "oops" }).errors.trusted).toBeTruthy();
+		expect(parseSettingsPatch({ trusted: { heading: "x" } }).errors.trusted).toBeTruthy();
+		expect(parseSettingsPatch({ trusted: { heading: "x" } }).data.trusted).toBeUndefined();
+		expect(parseSettingsPatch({ trusted: { items: [] } }).data.trusted?.items).toEqual([]);
+		const bad = parseSettingsPatch({ trusted: { items: [{ name: "Vogue", logo: { r2Key: "photos/p1/x.webp", width: 1, height: 1 } }] } });
+		expect(bad.errors["trusted.0.logo"]).toBeTruthy();
 	});
 	it("needs names and https links, at most 16", () => {
 		const { errors } = parseSettingsPatch({ trusted: { items: [{ name: "", url: "http://x.com" }] } });

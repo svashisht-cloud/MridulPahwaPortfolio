@@ -6,6 +6,10 @@ import type { ImageMedia } from "@/lib/types";
 import { api, putFile } from "./api";
 import { checkFile, prepareImage } from "./resize";
 
+/** Uploaders with files still waiting or sending. The admin's tabs check it before leaving the page. */
+let activeUploaders = 0;
+export const uploadsInProgress = () => activeUploaders > 0;
+
 type Status = "queued" | "preparing" | "uploading" | "saving" | "done" | "error";
 
 interface Job {
@@ -113,7 +117,11 @@ export function Uploader({ projectId, onUploaded }: { projectId: string; onUploa
 		if (!active) return;
 		const warn = (e: BeforeUnloadEvent) => e.preventDefault();
 		window.addEventListener("beforeunload", warn);
-		return () => window.removeEventListener("beforeunload", warn);
+		activeUploaders++;
+		return () => {
+			window.removeEventListener("beforeunload", warn);
+			activeUploaders--;
+		};
 	}, [active]);
 
 	return (
