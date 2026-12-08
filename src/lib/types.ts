@@ -222,6 +222,20 @@ export interface Settings {
 	trusted: TrustedContent;
 	/** Where the review form's thank-you points for a Google review (optional). */
 	googleReviewUrl: string;
+	/** Mridul's photo on About and the home "It's me" section; null = the built-in one (MRIDUL_PHOTO). */
+	aboutPhoto: AboutPhoto | null;
+}
+
+/**
+ * The About photo: an uploaded photo (`photos/site/…`) or any project photo,
+ * with the point (0–100 %, left/top) the crops centre on.
+ */
+export interface AboutPhoto {
+	r2Key: string;
+	width: number;
+	height: number;
+	focusX: number;
+	focusY: number;
 }
 
 /** One entry of the client-side search index. */

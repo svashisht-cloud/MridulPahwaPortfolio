@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+	parseAboutPhoto,
 	DEFAULT_SETTINGS,
 	parseLinks,
 	parseSettings,
@@ -233,6 +234,7 @@ describe("parseSettings", () => {
 			heroText: "small",
 			trusted: { heading: "Trusted by", items: [] },
 			googleReviewUrl: "",
+			aboutPhoto: null,
 		});
 		expect(parseSettings([{ key: "cursor", value: '"laser"' }]).cursor).toBe("viewfinder");
 		expect(parseSettings([{ key: "hero_text", value: '"huge"' }]).heroText).toBe("medium");
@@ -269,5 +271,24 @@ describe("parseSettings", () => {
 		const a = parseSettings([]);
 		a.socials.push({ label: "x", url: "y" });
 		expect(parseSettings([]).socials).toEqual([]);
+	});
+});
+
+describe("parseAboutPhoto", () => {
+	it("keeps a valid photo and clamps the focus point", () => {
+		expect(parseAboutPhoto({ r2Key: "photos/site/a.webp", width: 1200, height: 1500, focusX: 130, focusY: -4 })).toEqual({
+			r2Key: "photos/site/a.webp",
+			width: 1200,
+			height: 1500,
+			focusX: 100,
+			focusY: 0,
+		});
+		expect(parseAboutPhoto({ r2Key: "photos/p1/b.jpg", width: 10, height: 10 })).toMatchObject({ focusX: 50, focusY: 40 });
+	});
+	it("rejects bad keys and sizes", () => {
+		expect(parseAboutPhoto({ r2Key: "secrets/x.jpg", width: 1, height: 1 })).toBeNull();
+		expect(parseAboutPhoto({ r2Key: "photos/../x.jpg", width: 1, height: 1 })).toBeNull();
+		expect(parseAboutPhoto({ r2Key: "photos/site/a.webp", width: 0, height: 1 })).toBeNull();
+		expect(parseAboutPhoto(null)).toBeNull();
 	});
 });

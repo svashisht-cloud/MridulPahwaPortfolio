@@ -239,8 +239,10 @@ function categoryStatements(db: Db) {
 		),
 		db.prepare(`${CARD_SELECT} WHERE ${PUBLISHED} ORDER BY p.sort_order, p.id`),
 		db.prepare(
+			// A chosen cover shows only while its project is published; else the first project's cover does.
 			`SELECT c.id AS category_id, m.* FROM categories c
-			 JOIN media m ON m.id = c.cover_media_id AND m.kind = 'image'`,
+			 JOIN media m ON m.id = c.cover_media_id AND m.kind = 'image'
+			 JOIN projects p ON p.id = m.project_id AND ${PUBLISHED}`,
 		),
 	] as const;
 }

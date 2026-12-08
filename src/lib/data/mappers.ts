@@ -4,6 +4,7 @@
  * throwing: one malformed row must not take a page down.
  */
 import type {
+	AboutPhoto,
 	Category,
 	CategoryRef,
 	Credit,
@@ -239,6 +240,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	heroText: "medium",
 	trusted: { heading: "Trusted by", items: [] },
 	googleReviewUrl: "",
+	aboutPhoto: null,
 };
 
 /** Settings field -> its row key in the `settings` table. */
@@ -253,6 +255,7 @@ export const SETTING_KEYS = {
 	heroText: "hero_text",
 	trusted: "trusted",
 	googleReviewUrl: "google_review_url",
+	aboutPhoto: "about_photo",
 } as const satisfies Record<keyof Settings, string>;
 
 const SERVICE_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
@@ -294,6 +297,22 @@ function pairs<K extends string>(v: unknown, a: K, b: K): Record<K, string>[] {
 }
 
 const LOGO_KEY_RE = /^photos\/site\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/;
+/** Any servable photo key (same rule as src/lib/media/keys.ts). */
+const PHOTO_KEY_RE = /^photos\/[A-Za-z0-9_-]{1,64}\/[A-Za-z0-9_-][A-Za-z0-9._-]{0,127}$/;
+
+const percent = (v: unknown, fallback: number) => {
+	const n = Number(v);
+	return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : fallback;
+};
+
+/** Stored About photo -> clean value, or null (use the built-in photo). */
+export function parseAboutPhoto(v: unknown): AboutPhoto | null {
+	if (!isObject(v)) return null;
+	const { r2Key, width, height } = v;
+	if (typeof r2Key !== "string" || !PHOTO_KEY_RE.test(r2Key) || r2Key.includes("..")) return null;
+	if (!(Number(width) > 0) || !(Number(height) > 0)) return null;
+	return { r2Key, width: Math.round(Number(width)), height: Math.round(Number(height)), focusX: percent(v.focusX, 50), focusY: percent(v.focusY, 40) };
+}
 
 /** Stored "Trusted by" content -> clean items (no name, no item; a bad logo is dropped, the name stays). */
 export function parseTrusted(v: Record<string, unknown>): TrustedContent {
@@ -351,6 +370,8 @@ export function parseSettings(rows: SettingRow[]): Settings {
 
 	const trusted = raw.get("trusted");
 	if (isObject(trusted)) s.trusted = parseTrusted(trusted);
+
+	s.aboutPhoto = parseAboutPhoto(raw.get("about_photo"));
 
 	const google = str(raw.get("google_review_url"));
 	if (google) s.googleReviewUrl = google;

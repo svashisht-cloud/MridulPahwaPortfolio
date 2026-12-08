@@ -9,26 +9,36 @@ import { api } from "./api";
 /**
  * Pick any uploaded photo (newest first, 60 at a time) in a <dialog>. Photos
  * from draft projects can be picked but only show on the site once published.
+ * With `categoryId` it starts on that portfolio's photos, with a switch to all.
  */
 export function PhotoPicker({
 	open,
 	title = "Choose a photo",
+	categoryId,
 	onPick,
 	onClose,
 }: {
 	open: boolean;
-	title?: string; onPick: (m: ImageMedia, photo: AdminPhoto) => void; onClose: () => void }) {
+	title?: string;
+	categoryId?: string | null;
+	onPick: (m: ImageMedia, photo: AdminPhoto) => void;
+	onClose: () => void;
+}) {
 	const ref = useRef<HTMLDialogElement>(null);
 	const [photos, setPhotos] = useState<AdminPhoto[]>([]);
 	const [hasMore, setHasMore] = useState(false);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
+	const [onlyCategory, setOnlyCategory] = useState(true);
+	const filter = categoryId && onlyCategory ? categoryId : null;
 
-	const load = async (offset: number) => {
+	const load = async (offset: number, only: string | null = filter) => {
 		setLoading(true);
 		setError(null);
 		try {
-			const r = await api<{ photos: AdminPhoto[]; hasMore: boolean }>(`/photos?offset=${offset}`);
+			const r = await api<{ photos: AdminPhoto[]; hasMore: boolean }>(
+				`/photos?offset=${offset}${only ? `&category=${encodeURIComponent(only)}` : ""}`,
+			);
 			setPhotos((p) => (offset === 0 ? r.photos : [...p, ...r.photos]));
 			setHasMore(r.hasMore);
 		} catch (err) {
@@ -43,9 +53,12 @@ export function PhotoPicker({
 		if (!d) return;
 		if (open && !d.open) {
 			d.showModal();
-			void load(0);
+			setOnlyCategory(true);
+			void load(0, categoryId ?? null);
 		}
 		if (!open && d.open) d.close();
+		// Only opening and closing should (re)load; categoryId is read at that moment.
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [open]);
 
 	return (
@@ -59,6 +72,28 @@ export function PhotoPicker({
 		>
 			<div className="admin-row admin-picker-head">
 				<h2>{title}</h2>
+				{categoryId && (
+					<div className="admin-segmented" role="radiogroup" aria-label="Which photos">
+						{[
+							{ v: true, label: "This portfolio" },
+							{ v: false, label: "All photos" },
+						].map((o) => (
+							<label key={o.label}>
+								<input
+									type="radio"
+									name="picker-scope"
+									checked={onlyCategory === o.v}
+									onChange={() => {
+										setOnlyCategory(o.v);
+										setPhotos([]);
+										void load(0, o.v ? categoryId : null);
+									}}
+								/>
+								<span>{o.label}</span>
+							</label>
+						))}
+					</div>
+				)}
 				<button type="button" className="admin-link" onClick={onClose}>
 					Close
 				</button>

@@ -66,7 +66,7 @@ export function MediaGrid({ projectId, media, coverId, onChange, onSetCover, onE
 		}
 	});
 
-	const patch = async (id: string, body: { alt?: string | null; layout?: "auto" | "full" }) => {
+	const patch = async (id: string, body: { alt?: string | null; layout?: "auto" | "full"; title?: string | null }) => {
 		try {
 			const { media: updated } = await api<{ media: Media }>(`/media/${id}`, { method: "PATCH", body });
 			onChange(media.map((m) => (m.id === id ? updated : m)));
@@ -89,7 +89,7 @@ export function MediaGrid({ projectId, media, coverId, onChange, onSetCover, onE
 		}
 	};
 
-	if (media.length === 0) return <p className="admin-empty">No photos yet. Drop some above.</p>;
+	if (media.length === 0) return <p className="admin-empty">No photos or videos yet. Drop photos or paste a video link above.</p>;
 
 	return (
 		<>
@@ -139,6 +139,21 @@ export function MediaGrid({ projectId, media, coverId, onChange, onSetCover, onE
 									Delete
 								</button>
 							</div>
+							{m.kind === "youtube" && (
+								<label className="admin-field admin-field-compact">
+									<span>Title</span>
+									<input
+										type="text"
+										defaultValue={m.title ?? ""}
+										maxLength={200}
+										placeholder="What the video is"
+										onBlur={(e) => {
+											const title = e.target.value.trim() || null;
+											if (title !== m.title) void patch(m.id, { title });
+										}}
+									/>
+								</label>
+							)}
 							{m.kind === "image" && (
 								<>
 									<label className="admin-field admin-field-compact">

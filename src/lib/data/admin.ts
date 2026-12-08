@@ -3,8 +3,8 @@
  * takes the database, so tests run the same SQL on SQLite. Multi-statement
  * writes go through one `db.batch()` (a transaction on D1).
  */
-import type { Category, ImageMedia, Media, Project, ProjectWithMedia, Settings } from "../types";
-import type { MediaPatch, NewImage, ProjectPatch, SettingsPatch } from "../admin/validate";
+import type { Category, ImageMedia, Media, Project, ProjectWithMedia, Settings, YouTubeMedia } from "../types";
+import type { CategoryPatch, MediaPatch, NewImage, NewVideo, ProjectPatch, SettingsPatch } from "../admin/validate";
 import { slugify } from "../admin/validate";
 import {
 	parseSettings,
@@ -234,6 +234,22 @@ export async function adminAddImage(db: Db, projectId: string, img: NewImage): P
 	return media;
 }
 
+/** A YouTube video at the end of the project. */
+export async function adminAddVideo(db: Db, projectId: string, video: NewVideo & { id: string }): Promise<YouTubeMedia> {
+	const row = await db
+		.prepare(
+			`INSERT INTO media (id, project_id, kind, youtube_id, title, sort_order)
+			 VALUES (?1, ?2, 'youtube', ?3, ?4, (SELECT COALESCE(MAX(sort_order), -1) + 1 FROM media WHERE project_id = ?2))
+			 RETURNING *`,
+		)
+		.bind(video.id, projectId, video.youtubeId, video.title)
+		.first<MediaRow>();
+	await db.prepare(`UPDATE projects SET updated_at = ${NOW} WHERE id = ?1`).bind(projectId).all();
+	const media = row && rowToMedia(row);
+	if (media?.kind !== "youtube") throw new Error("Video didn't save.");
+	return media;
+}
+
 /** Returns the updated media, or null if it doesn't exist. */
 export async function adminUpdateMedia(db: Db, id: string, patch: MediaPatch): Promise<Media | null> {
 	const sets: string[] = [];
@@ -245,6 +261,10 @@ export async function adminUpdateMedia(db: Db, id: string, patch: MediaPatch): P
 	if (patch.layout !== undefined) {
 		values.push(patch.layout);
 		sets.push(`layout = ?${values.length}`);
+	}
+	if (patch.title !== undefined) {
+		values.push(patch.title);
+		sets.push(`title = ?${values.length}`);
 	}
 	if (sets.length === 0) {
 		const row = await db.prepare(`SELECT * FROM media WHERE id = ?1`).bind(id).first<MediaRow>();
@@ -294,6 +314,132 @@ export async function adminCreateCategory(db: Db, { id, name }: { id: string; na
 		.catch((err: unknown) => rethrowUnique(err, "That category already exists."));
 	if (!row) throw new Error("Category didn't save.");
 	return rowToCategory(row);
+}
+
+/** A category in the admin's Portfolios tab: counts and the cover it shows (chosen, else automatic). */
+export interface AdminCategory extends Category {
+	projectCount: number;
+	publishedCount: number;
+	cover: ImageMedia | null;
+	/** True when no cover is chosen (or the chosen one isn't usable) and the first published project's cover shows. */
+	autoCover: boolean;
+}
+
+/** The first published project's cover in each category (its chosen cover if it's its own photo, else its first photo). */
+const AUTO_COVER_SQL = `SELECT c.id AS category_id, m.* FROM categories c
+	JOIN media m ON m.id = (
+	  SELECT COALESCE(
+	    (SELECT pm.id FROM media pm WHERE pm.id = p.cover_media_id AND pm.project_id = p.id AND pm.kind = 'image'),
+	    (SELECT pm.id FROM media pm WHERE pm.project_id = p.id AND pm.kind = 'image' ORDER BY pm.sort_order, pm.id LIMIT 1))
+	  FROM projects p WHERE p.category_id = c.id AND p.status = 'published'
+	  ORDER BY p.sort_order, p.id LIMIT 1)`;
+
+/** Every category, in order, with counts and covers. One round trip. */
+export async function adminCategoryOverview(db: Db): Promise<AdminCategory[]> {
+	const [catRes, chosenRes, autoRes] = await db.batch([
+		db.prepare(
+			`SELECT c.*,
+			   (SELECT COUNT(*) FROM projects p WHERE p.category_id = c.id) AS project_count,
+			   (SELECT COUNT(*) FROM projects p WHERE p.category_id = c.id AND p.status = 'published') AS published_count
+			 FROM categories c ORDER BY c.sort_order, c.id`,
+		),
+		// A chosen cover counts only if its project is published (else the site falls back too).
+		db.prepare(
+			`SELECT c.id AS category_id, m.* FROM categories c
+			 JOIN media m ON m.id = c.cover_media_id AND m.kind = 'image'
+			 JOIN projects p ON p.id = m.project_id AND p.status = 'published'`,
+		),
+		db.prepare(AUTO_COVER_SQL),
+	]);
+	const covers = (res: { results: unknown[] }) => {
+		const map = new Map<string, ImageMedia>();
+		for (const r of res.results as (MediaRow & { category_id: string })[]) {
+			const m = rowToMedia(r);
+			if (m?.kind === "image") map.set(r.category_id, m);
+		}
+		return map;
+	};
+	const chosen = covers(chosenRes);
+	const auto = covers(autoRes);
+	return (catRes.results as (CategoryRow & { project_count: number; published_count: number })[]).map((r) => {
+		const pick = chosen.get(r.id);
+		return {
+			...rowToCategory(r),
+			projectCount: Number(r.project_count) || 0,
+			publishedCount: Number(r.published_count) || 0,
+			cover: pick ?? auto.get(r.id) ?? null,
+			autoCover: !pick,
+		};
+	});
+}
+
+/** Services link to a category by slug: keep them pointing at it after a rename (or at nothing after a delete). */
+async function retargetServices(db: Db, from: string, to: string | null): Promise<void> {
+	const row = await db.prepare(`SELECT value FROM settings WHERE key = 'services'`).first<{ value: string }>();
+	if (!row) return;
+	let list: unknown;
+	try {
+		list = JSON.parse(row.value);
+	} catch {
+		return;
+	}
+	if (!Array.isArray(list)) return;
+	let changed = false;
+	const next = list.map((s) => {
+		if (s && typeof s === "object" && (s as { categorySlug?: unknown }).categorySlug === from) {
+			changed = true;
+			return { ...s, categorySlug: to };
+		}
+		return s;
+	});
+	if (changed) await db.prepare(`UPDATE settings SET value = ?1 WHERE key = 'services'`).bind(JSON.stringify(next)).all();
+}
+
+/** Updates a category. Returns its slug before and after, or null if it doesn't exist. */
+export async function adminUpdateCategory(db: Db, id: string, patch: CategoryPatch): Promise<{ before: string; after: string } | null> {
+	const current = await db.prepare(`SELECT slug FROM categories WHERE id = ?1`).bind(id).first<{ slug: string }>();
+	if (!current) return null;
+	if (patch.coverMediaId) {
+		const ok = await db.prepare(`SELECT 1 AS ok FROM media WHERE id = ?1 AND kind = 'image'`).bind(patch.coverMediaId).first<{ ok: number }>();
+		if (!ok) throw new ValidationError({ coverMediaId: "Unknown photo." });
+	}
+	const sets: string[] = [];
+	const values: unknown[] = [];
+	const col = (name: string, v: unknown) => {
+		values.push(v);
+		sets.push(`${name} = ?${values.length + 1}`);
+	};
+	if (patch.name !== undefined) col("name", patch.name);
+	if (patch.slug !== undefined) col("slug", patch.slug);
+	if (patch.description !== undefined) col("description", patch.description);
+	if (patch.coverMediaId !== undefined) col("cover_media_id", patch.coverMediaId);
+	if (sets.length > 0) {
+		await db
+			.prepare(`UPDATE categories SET ${sets.join(", ")} WHERE id = ?1`)
+			.bind(id, ...values)
+			.all()
+			.catch((err: unknown) => rethrowUnique(err, "Another portfolio already uses that address."));
+	}
+	const after = patch.slug ?? current.slug;
+	if (after !== current.slug) await retargetServices(db, current.slug, after);
+	return { before: current.slug, after };
+}
+
+/** Deletes a category; its projects become uncategorised. Returns its slug, or null if it didn't exist. */
+export async function adminDeleteCategory(db: Db, id: string): Promise<string | null> {
+	const [, deleted] = await db.batch([
+		db.prepare(`UPDATE projects SET category_id = NULL, updated_at = ${NOW} WHERE category_id = ?1`).bind(id),
+		db.prepare(`DELETE FROM categories WHERE id = ?1 RETURNING slug`).bind(id),
+	]);
+	const slug = (deleted.results as { slug: string }[])[0]?.slug ?? null;
+	if (slug) await retargetServices(db, slug, null);
+	return slug;
+}
+
+/** Sets sort_order to the position in `ids`. */
+export async function adminReorderCategories(db: Db, ids: string[]): Promise<void> {
+	if (ids.length === 0) return;
+	await db.batch(ids.map((id, i) => db.prepare(`UPDATE categories SET sort_order = ?1 WHERE id = ?2`).bind(i, id)));
 }
 
 /** What a publish of this project touches: its slug, status, category and the projects listing it as related. */
@@ -419,15 +565,18 @@ export interface AdminPhoto {
 }
 
 /** Photos for the picker, newest first. `hasMore` when another page exists. */
-export async function adminListPhotos(db: Db, { limit = 60, offset = 0 } = {}): Promise<{ photos: AdminPhoto[]; hasMore: boolean }> {
+export async function adminListPhotos(
+	db: Db,
+	{ limit = 60, offset = 0, categoryId = null }: { limit?: number; offset?: number; categoryId?: string | null } = {},
+): Promise<{ photos: AdminPhoto[]; hasMore: boolean }> {
 	const { results } = await db
 		.prepare(
 			`SELECT m.*, p.title AS p_title, p.status AS p_status FROM media m
 			 JOIN projects p ON p.id = m.project_id
-			 WHERE m.kind = 'image'
+			 WHERE m.kind = 'image' AND (?3 IS NULL OR p.category_id = ?3)
 			 ORDER BY m.created_at DESC, m.id LIMIT ?1 OFFSET ?2`,
 		)
-		.bind(limit + 1, offset)
+		.bind(limit + 1, offset, categoryId)
 		.all<MediaRow & { p_title: string; p_status: string }>();
 	const photos = results.slice(0, limit).flatMap((r) => {
 		const m = rowToMedia(r);

@@ -239,6 +239,7 @@ export const SAMPLE_SETTINGS: Settings = {
 		],
 	},
 	googleReviewUrl: "",
+	aboutPhoto: null,
 };
 
 /**

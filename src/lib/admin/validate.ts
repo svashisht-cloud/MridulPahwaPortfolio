@@ -2,6 +2,7 @@
  * Admin input -> clean values. Pure and shared by the admin UI (to show errors
  * early) and the API (the real check). Unknown fields are ignored.
  */
+import { parseAboutPhoto } from "../data/mappers";
 import { CURSOR_STYLES, isHeroTextSize, type CursorStyle, type Credit, type MediaLayout, type ProjectStatus, type Settings } from "../types";
 
 export type Errors = Record<string, string>;
@@ -126,6 +127,8 @@ export function parseProjectPatch(raw: unknown): { data: ProjectPatch; errors: E
 export interface MediaPatch {
 	alt?: string | null;
 	layout?: MediaLayout;
+	/** A video's title (shown as its label and to screen readers). */
+	title?: string | null;
 }
 
 export function parseMediaPatch(raw: unknown): { data: MediaPatch; errors: Errors } {
@@ -140,7 +143,47 @@ export function parseMediaPatch(raw: unknown): { data: MediaPatch; errors: Error
 		if (raw.layout === "auto" || raw.layout === "full") data.layout = raw.layout;
 		else errors.layout = "Layout must be auto or full.";
 	}
+	if ("title" in raw) {
+		const t = text(raw.title, 200);
+		if (t !== undefined) data.title = t;
+	}
 	return { data, errors };
+}
+
+const YOUTUBE_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+const YOUTUBE_HOSTS = new Set(["youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be", "www.youtube-nocookie.com", "youtube-nocookie.com"]);
+
+/**
+ * A YouTube link (watch, youtu.be, shorts, live, embed) or a bare 11-character
+ * id -> the video id, or null. Shared by the admin form and the route.
+ */
+export function parseYouTubeId(input: string): string | null {
+	const s = input.trim();
+	if (YOUTUBE_ID_RE.test(s)) return s;
+	let url: URL;
+	try {
+		url = new URL(/^https?:\/\//i.test(s) ? s : `https://${s}`);
+	} catch {
+		return null;
+	}
+	if (!YOUTUBE_HOSTS.has(url.hostname.toLowerCase())) return null;
+	const parts = url.pathname.split("/").filter(Boolean);
+	const id =
+		url.hostname.endsWith("youtu.be") ? parts[0] : parts[0] === "watch" || parts.length === 0 ? url.searchParams.get("v") : ["shorts", "live", "embed", "v"].includes(parts[0]) ? parts[1] : null;
+	return id && YOUTUBE_ID_RE.test(id) ? id : null;
+}
+
+export interface NewVideo {
+	youtubeId: string;
+	title: string | null;
+}
+
+/** POST body for a video: {kind: "youtube", url, title?}. */
+export function parseNewVideo(raw: unknown): { data?: NewVideo; error?: string } {
+	if (!isObject(raw) || typeof raw.url !== "string") return { error: "Paste a YouTube link." };
+	const youtubeId = parseYouTubeId(raw.url);
+	if (!youtubeId) return { error: "That isn't a YouTube video link." };
+	return { data: { youtubeId, title: text(raw.title, 200) ?? null } };
 }
 
 export interface NewImage {
@@ -184,6 +227,38 @@ export function parseCategoryName(raw: unknown): { name?: string; error?: string
 	return { name };
 }
 
+export interface CategoryPatch {
+	name?: string;
+	slug?: string;
+	description?: string | null;
+	coverMediaId?: string | null;
+}
+
+/** PATCH body for a category: any of name, web address (slug), description and cover (null = automatic). */
+export function parseCategoryPatch(raw: unknown): { data: CategoryPatch; errors: Record<string, string> } {
+	const data: CategoryPatch = {};
+	const errors: Record<string, string> = {};
+	if (!isObject(raw)) return { data, errors: { _: "Invalid input." } };
+	if (raw.name !== undefined) {
+		const name = text(raw.name, 80);
+		if (!name) errors.name = "Name is required.";
+		else if (!slugify(name)) errors.name = "Use at least one letter or number.";
+		else data.name = name;
+	}
+	if (raw.slug !== undefined) {
+		const slug = typeof raw.slug === "string" ? slugify(raw.slug) : "";
+		if (!slug) errors.slug = "Use at least one letter or number.";
+		else data.slug = slug;
+	}
+	if (raw.description !== undefined) data.description = text(raw.description, 400) ?? null;
+	if (raw.coverMediaId !== undefined) {
+		if (raw.coverMediaId === null) data.coverMediaId = null;
+		else if (typeof raw.coverMediaId === "string" && ID_RE.test(raw.coverMediaId)) data.coverMediaId = raw.coverMediaId;
+		else errors.coverMediaId = "Unknown photo.";
+	}
+	return { data, errors };
+}
+
 // ---------- site settings ----------
 
 /** Labels the site has an icon for (src/components/SocialIcon.tsx). Others show as text. */
@@ -199,7 +274,9 @@ export const SETTINGS_LIMITS = {
 	trusted: 16,
 } as const;
 
-export type SettingsPatch = Partial<Pick<Settings, "whatsapp" | "calendlyUrl" | "contactEmail" | "socials" | "services" | "about" | "cursor" | "heroText" | "trusted" | "googleReviewUrl">>;
+export type SettingsPatch = Partial<
+	Pick<Settings, "whatsapp" | "calendlyUrl" | "contactEmail" | "socials" | "services" | "about" | "cursor" | "heroText" | "trusted" | "googleReviewUrl" | "aboutPhoto">
+>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -354,6 +431,15 @@ export function parseSettingsPatch(raw: unknown): { data: SettingsPatch; errors:
 					return { id, name, url: url || null, logo };
 				}),
 			};
+		}
+	}
+
+	if (raw.aboutPhoto !== undefined) {
+		if (raw.aboutPhoto === null) data.aboutPhoto = null;
+		else {
+			const photo = parseAboutPhoto(raw.aboutPhoto);
+			if (photo) data.aboutPhoto = photo;
+			else errors.aboutPhoto = "That photo can't be used.";
 		}
 	}
 

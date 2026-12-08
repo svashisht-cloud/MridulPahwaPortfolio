@@ -3,8 +3,8 @@
 import { useEffect, useState } from "react";
 import { SETTINGS_LIMITS, SOCIAL_PRESETS, slugify } from "@/lib/admin/validate";
 import { imageUrl } from "@/lib/images";
-import { whatsappUrl } from "@/lib/site-config";
-import type { AboutContent, Category, CursorStyle, ImageMedia, ServiceItem, Settings, SocialLink, TrustedContent, TrustedItem } from "@/lib/types";
+import { MRIDUL_PHOTO, whatsappUrl } from "@/lib/site-config";
+import type { AboutContent, AboutPhoto, Category, CursorStyle, ImageMedia, ServiceItem, Settings, SocialLink, TrustedContent, TrustedItem } from "@/lib/types";
 import { ApiError, api } from "./api";
 import { uploadLogo } from "./logo";
 import { PhotoPicker } from "./PhotoPicker";
@@ -18,12 +18,8 @@ interface Loaded {
 /** Saves and returns the settings as stored (the server tidies values, e.g. the WhatsApp number). */
 type Save = (body: Partial<Settings>) => Promise<Settings>;
 
-/**
- * Site settings: contact details, social links, services and the About page.
- * Each card saves on its own; a save re-renders every public page on its next
- * visit (they all show the header, footer or menu).
- */
-export function SettingsEditor() {
+/** Loads the settings (with the photos chosen for services and the categories) and saves partial patches. */
+function useSettings() {
 	const [data, setData] = useState<Loaded | null>(null);
 	const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -33,19 +29,49 @@ export function SettingsEditor() {
 			.catch((err) => setLoadError(err instanceof Error ? err.message : "Couldn't load the settings."));
 	}, []);
 
-	if (loadError)
-		return (
-			<p className="admin-message" data-kind="error">
-				{loadError}
-			</p>
-		);
-	if (!data) return <p className="admin-loading">Loading…</p>;
-
 	const save: Save = async (body) => {
 		const r = await api<{ settings: Settings; photos: Record<string, ImageMedia> }>("/settings", { method: "PUT", body });
 		setData((d) => (d ? { ...d, settings: r.settings, photos: r.photos } : d));
 		return r.settings;
 	};
+
+	const status = loadError ? (
+		<p className="admin-message" data-kind="error">
+			{loadError}
+		</p>
+	) : !data ? (
+		<p className="admin-loading">Loading…</p>
+	) : null;
+
+	return { data, save, status };
+}
+
+/**
+ * The Services tab: what Mridul offers (the `services` setting), shown on
+ * /services, in the home band and in the menu's links. Saves like a settings card.
+ */
+export function ServicesEditor() {
+	const { data, save, status } = useSettings();
+	if (!data) return status;
+	return (
+		<div className="admin-settings">
+			<div className="admin-editor-head">
+				<h1>Services</h1>
+				<p className="admin-hint">What you offer, on the Services page and in the moving band on the home page. Changes show within a few seconds of saving.</p>
+			</div>
+			<ServicesCard services={data.settings.services} photos={data.photos} categories={data.categories} save={save} />
+		</div>
+	);
+}
+
+/**
+ * Site settings: contact details, social links, your photo, the About page,
+ * Trusted by and the cursor. Each card saves on its own; a save re-renders
+ * every public page on its next visit (they all show the header, footer or menu).
+ */
+export function SettingsEditor() {
+	const { data, save, status } = useSettings();
+	if (!data) return status;
 
 	return (
 		<div className="admin-settings">
@@ -55,7 +81,7 @@ export function SettingsEditor() {
 			</div>
 			<ContactCard settings={data.settings} save={save} />
 			<SocialsCard socials={data.settings.socials} save={save} />
-			<ServicesCard services={data.settings.services} photos={data.photos} categories={data.categories} save={save} />
+			<AboutPhotoCard photo={data.settings.aboutPhoto} save={save} />
 			<AboutCard about={data.settings.about} save={save} />
 			<TrustedCard trusted={data.settings.trusted} save={save} />
 			<CursorCard cursor={data.settings.cursor} save={save} />
@@ -119,6 +145,101 @@ function Card({
 				</div>
 			</form>
 		</section>
+	);
+}
+
+const DEFAULT_ABOUT_PHOTO: AboutPhoto = { r2Key: MRIDUL_PHOTO.r2Key, width: MRIDUL_PHOTO.width, height: MRIDUL_PHOTO.height, focusX: 42, focusY: 38 };
+
+/**
+ * Mridul's photo on About and the home "It's me" section: upload a new one or
+ * pick an uploaded photo, then click it to set where the crops centre (the
+ * site crops it tall on wide screens and wide on phones; both are previewed).
+ */
+function AboutPhotoCard({ photo, save }: { photo: AboutPhoto | null; save: Save }) {
+	const [form, setForm] = useState<AboutPhoto | null>(photo);
+	const [picker, setPicker] = useState(false);
+	const [uploading, setUploading] = useState(false);
+	const [uploadError, setUploadError] = useState<string | null>(null);
+	const { errors, run } = useFieldErrors();
+	const dirty = JSON.stringify(form) !== JSON.stringify(photo);
+	const shown = form ?? DEFAULT_ABOUT_PHOTO;
+	const src = imageUrl(shown.r2Key, 1200);
+
+	async function upload(file: File | undefined) {
+		if (!file) return;
+		setUploadError(null);
+		setUploading(true);
+		try {
+			const img = await uploadLogo(file);
+			setForm({ ...img, focusX: 50, focusY: 40 });
+		} catch (err) {
+			setUploadError(err instanceof Error ? err.message : "The photo couldn't be uploaded.");
+		} finally {
+			setUploading(false);
+		}
+	}
+
+	const setFocus = (e: React.MouseEvent<HTMLButtonElement>) => {
+		const r = e.currentTarget.querySelector("img")!.getBoundingClientRect();
+		const x = Math.round(Math.min(100, Math.max(0, ((e.clientX - r.left) / r.width) * 100)));
+		const y = Math.round(Math.min(100, Math.max(0, ((e.clientY - r.top) / r.height) * 100)));
+		setForm({ ...shown, focusX: x, focusY: y });
+	};
+
+	return (
+		<Card
+			title="Your photo"
+			hint="Shown on the About page and in the “Hey! It's me” section on the home page. Click the photo to set what the crops centre on."
+			dirty={dirty}
+			onReset={() => setForm(photo)}
+			onSave={() => run(() => save({ aboutPhoto: form }), (s) => setForm(s.aboutPhoto))}
+		>
+			<div className="admin-about-photo">
+				<button type="button" className="admin-about-photo-full" onClick={setFocus} aria-label="Set the focus point: click where the crops should centre">
+					<img src={src} width={shown.width} height={shown.height} alt="" />
+					<span className="admin-focus-dot" style={{ left: `${shown.focusX}%`, top: `${shown.focusY}%` }} aria-hidden="true" />
+				</button>
+				<div className="admin-about-photo-crops">
+					<figure>
+						<div className="admin-crop admin-crop-tall">
+							<img src={src} width={shown.width} height={shown.height} alt="" style={{ objectPosition: `${shown.focusX}% ${shown.focusY}%` }} />
+						</div>
+						<figcaption className="admin-hint">Wide screens</figcaption>
+					</figure>
+					<figure>
+						<div className="admin-crop admin-crop-wide">
+							<img src={src} width={shown.width} height={shown.height} alt="" style={{ objectPosition: `${shown.focusX}% ${shown.focusY}%` }} />
+						</div>
+						<figcaption className="admin-hint">Phones</figcaption>
+					</figure>
+				</div>
+			</div>
+			<div className="admin-row">
+				<label className="admin-btn">
+					{uploading ? "Uploading…" : "Upload a photo"}
+					<input type="file" accept="image/jpeg,image/png,image/webp" hidden disabled={uploading} onChange={(e) => upload(e.target.files?.[0])} />
+				</label>
+				<button type="button" className="admin-btn" onClick={() => setPicker(true)}>
+					Choose from your photos
+				</button>
+				{form && (
+					<button type="button" className="admin-link" onClick={() => setForm(null)}>
+						Use the original photo
+					</button>
+				)}
+			</div>
+			{uploadError && <p className="admin-message" data-kind="error">{uploadError}</p>}
+			{errors.aboutPhoto && <p className="admin-message" data-kind="error">{errors.aboutPhoto}</p>}
+			<PhotoPicker
+				open={picker}
+				title="Choose your photo"
+				onClose={() => setPicker(false)}
+				onPick={(m) => {
+					setForm({ r2Key: m.r2Key, width: m.width, height: m.height, focusX: 50, focusY: 40 });
+					setPicker(false);
+				}}
+			/>
+		</Card>
 	);
 }
 
@@ -420,8 +541,8 @@ function ServicesCard({
 
 	return (
 		<Card
-			title="Services"
-			hint="Shown on /services and in the moving band on the home page. Each service needs a photo. Drag order with the arrows; hidden services stay saved but don't show."
+			title="Your services"
+			hint="Each service needs a photo. Order them with the arrows; hidden services stay saved but don't show."
 			dirty={dirty}
 			onReset={() => setList(initial)}
 			onSave={() =>

@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { slugify } from "@/lib/admin/validate";
-import type { Category, Credit, ImageMedia, Media, ProjectWithMedia } from "@/lib/types";
+import type { Category, Credit, Media, ProjectWithMedia } from "@/lib/types";
 import { ApiError, api } from "./api";
 import { ConfirmDialog } from "./ConfirmDialog";
 import { MediaGrid } from "./MediaGrid";
 import { Uploader } from "./Uploader";
+import { VideoAdder } from "./VideoAdder";
 
 interface Form {
 	title: string;
@@ -136,7 +137,7 @@ export function ProjectEditor({ id, onBack }: { id: string; onBack: () => void }
 	};
 
 	const onMediaChange = (media: Media[]) => setProject((p) => (p ? { ...p, media } : p));
-	const onUploaded = (m: ImageMedia) => setProject((p) => (p ? { ...p, media: [...p.media, m] } : p));
+	const onUploaded = (m: Media) => setProject((p) => (p ? { ...p, media: [...p.media, m] } : p));
 	const hasPhotos = project.media.some((m) => m.kind === "image");
 
 	return (
@@ -330,6 +331,7 @@ export function ProjectEditor({ id, onBack }: { id: string; onBack: () => void }
 			<section className="admin-panel">
 				<h2>Photos and videos</h2>
 				<Uploader projectId={project.id} onUploaded={onUploaded} />
+				<VideoAdder projectId={project.id} onAdded={onUploaded} />
 				<MediaGrid
 					projectId={project.id}
 					media={project.media}

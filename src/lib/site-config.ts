@@ -3,7 +3,7 @@
  * socials are client-editable and live in the D1 `settings` table: see
  * getSettings() in src/lib/data.
  */
-import type { ImageMedia, Settings } from "./types";
+import type { AboutPhoto, ImageMedia, Settings } from "./types";
 
 export const SITE_NAME = "Mridul Pahwa";
 
@@ -85,6 +85,15 @@ export const MRIDUL_PHOTO: ImageMedia = {
 	sortOrder: 0,
 	createdAt: "2026-12-07T00:00:00Z",
 };
+
+/** The About photo to show: the one chosen in the admin, else the built-in one, with where its crops centre. */
+export function aboutPhoto(chosen: AboutPhoto | null): { media: ImageMedia; focus: string } {
+	if (!chosen) return { media: MRIDUL_PHOTO, focus: "42% 38%" };
+	return {
+		media: { ...MRIDUL_PHOTO, id: `about-${chosen.r2Key}`, r2Key: chosen.r2Key, width: chosen.width, height: chosen.height, alt: "Mridul Pahwa" },
+		focus: `${chosen.focusX}% ${chosen.focusY}%`,
+	};
+}
 
 /** wa.me link for the WhatsApp setting, or null when no number is set. */
 export function whatsappUrl(whatsapp: Settings["whatsapp"], message: string = whatsapp.message): string | null {

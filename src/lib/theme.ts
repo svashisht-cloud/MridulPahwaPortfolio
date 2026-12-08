@@ -30,3 +30,17 @@ export function setTheme(theme: Theme) {
 
 /** localStorage flag set when /admin loads on this device; shows the "Edit" pill on public pages. */
 export const ADMIN_FLAG_KEY = "mp_admin";
+
+/** The admin's own light/dark choice (independent of the site's theme), on this device. */
+export const ADMIN_THEME_KEY = "mp_admin_theme";
+export type AdminTheme = "light" | "dark";
+
+/** Inline in the admin layout: sets html[data-admin-theme] before the admin draws (saved choice, else the system's). */
+export const ADMIN_THEME_SCRIPT = `try{var t=localStorage.getItem("${ADMIN_THEME_KEY}");if(t!=="light"&&t!=="dark")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.adminTheme=t}catch(e){}`;
+
+export function setAdminTheme(theme: AdminTheme): void {
+	document.documentElement.dataset.adminTheme = theme;
+	try {
+		localStorage.setItem(ADMIN_THEME_KEY, theme);
+	} catch {}
+}

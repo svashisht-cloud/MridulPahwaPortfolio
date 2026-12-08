@@ -6,7 +6,7 @@ import { HomeCta } from "@/components/home/HomeCta";
 import { PillButton } from "@/components/home/PillButton";
 import { MediaImage } from "@/components/MediaImage";
 import { getSettings, listProjects } from "@/lib/data";
-import { MRIDUL_PHOTO } from "@/lib/site-config";
+import { aboutPhoto } from "@/lib/site-config";
 
 export const metadata: Metadata = { title: "About" };
 
@@ -17,7 +17,8 @@ export const metadata: Metadata = { title: "About" };
  * One round trip beyond the layout's.
  */
 export default async function AboutPage() {
-	const [{ about, calendlyUrl }, projects] = await Promise.all([getSettings(), listProjects()]);
+	const [{ about, calendlyUrl, aboutPhoto: chosenPhoto }, projects] = await Promise.all([getSettings(), listProjects()]);
+	const photo = aboutPhoto(chosenPhoto);
 	const polaroids = projects
 		.filter((p) => p.cover)
 		.slice(0, 6)
@@ -30,8 +31,8 @@ export default async function AboutPage() {
 	return (
 		<div className="about">
 			<section className="about-hero">
-				<div className="about-hero__photo">
-					<MediaImage media={MRIDUL_PHOTO} sizes="(min-width: 900px) 45vw, 100vw" className="about-hero__img" priority />
+				<div className="about-hero__photo" style={{ "--focus": photo.focus } as React.CSSProperties}>
+					<MediaImage media={photo.media} sizes="(min-width: 900px) 45vw, 100vw" className="about-hero__img" priority />
 				</div>
 				<div className="about-hero__text">
 					<p className="home-kicker">About</p>

@@ -1,14 +1,15 @@
 import { adminContext, errorResponse, fail, json, readJson } from "@/lib/admin/api";
 import { parseCategoryName } from "@/lib/admin/validate";
-import { adminCreateCategory, adminListCategories } from "@/lib/data/admin";
+import { adminCategoryOverview, adminCreateCategory } from "@/lib/data/admin";
 
 export const dynamic = "force-dynamic";
 
+/** GET: every category with its counts and cover, for the Portfolios tab. */
 export async function GET(request: Request) {
 	const ctx = await adminContext(request);
 	if (ctx instanceof Response) return ctx;
 	try {
-		return json({ categories: await adminListCategories(ctx.db) });
+		return json({ categories: await adminCategoryOverview(ctx.db) });
 	} catch (err) {
 		return errorResponse(err);
 	}

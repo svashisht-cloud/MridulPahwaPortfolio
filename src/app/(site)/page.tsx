@@ -59,7 +59,7 @@ export default async function HomePage() {
 				</StackSection>
 			)}
 			<StackSection index={++n} tone="alt" aria-label="About me">
-				<AboutTeaser />
+				<AboutTeaser photo={settings.aboutPhoto} />
 			</StackSection>
 			<StackSection index={++n} tone="terracotta" aria-label="Get in touch">
 				<HomeCta />
