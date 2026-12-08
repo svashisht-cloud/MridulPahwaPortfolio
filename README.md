@@ -29,6 +29,12 @@ npm run dev        # Node, http://localhost:3000
 npm run preview    # Workers runtime, http://localhost:8787
 ```
 
+## Contact
+
+In Admin → Settings, set the public contact email, WhatsApp number and booking URL you want visitors to use. The enquiry form also needs Cloudflare Email Routing, the `SEND_EMAIL` binding, a verified destination in `CONTACT_TO_EMAIL` and a sender on your enabled domain in `CONTACT_FROM_EMAIL`. Set those Worker variables in your deployment configuration. The checked-in values are empty. The public email link works independently of the form.
+
 ## Deploy
 
 `npm run deploy` first checks that the remote D1 has no migrations waiting, and stops if it does. Apply them with `npx wrangler d1 migrations apply DB --remote`. Never run the seed against the remote database: it replaces everything.
+
+Migration `0003_media_cleanup.sql` must be applied before deploying the photo cleanup Worker. It tracks new uploads and later deletions. The scheduled handler retries due keys every ten minutes and leaves photos still used by projects or settings in place.

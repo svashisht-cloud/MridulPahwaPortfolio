@@ -1,5 +1,6 @@
 import { adminContext } from "@/lib/admin/api";
 import { adminProjectExists } from "@/lib/data/admin";
+import { finishUpload, beginUpload } from "@/lib/media/cleanup";
 import { handleUpload } from "@/lib/media/upload";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,8 @@ export async function PUT(request: Request) {
 	const ctx = await adminContext(request);
 	if (ctx instanceof Response) return ctx;
 	return handleUpload(request, {
+		beginUpload: (key) => beginUpload(ctx.db, key),
+		finishUpload: (key) => finishUpload(ctx.db, key),
 		media: ctx.env.MEDIA_BUCKET,
 		originals: ctx.env.ORIGINALS_BUCKET,
 		projectExists: (id) => adminProjectExists(ctx.db, id),

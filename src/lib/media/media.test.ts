@@ -128,7 +128,7 @@ describe("handleUpload", () => {
 					return null;
 				},
 			}) as unknown as R2Bucket;
-		const deps = { media: bucket("media"), originals: bucket("originals"), stream: false, projectExists: async (id: string) => id === "p1" };
+		const deps = { finishUpload: async () => true, beginUpload: async () => "upload" as const, media: bucket("media"), originals: bucket("originals"), stream: false, projectExists: async (id: string) => id === "p1" };
 		const req = (key: string, target: string) =>
 			new Request(`https://x.test/api/admin/upload?target=${target}&key=${encodeURIComponent(key)}`, {
 				method: "PUT",

@@ -19,6 +19,12 @@ export default async function ContactPage() {
 			</p>
 
 			<div className="contact__options">
+				{settings.contactEmail && (
+					<section className="contact__card">
+						<h2>Email me</h2>
+						<a className="btn btn--dark" href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a>
+					</section>
+				)}
 				{settings.calendlyUrl && (
 					<section id="book" className="contact__card">
 						<h2>Book a call with me</h2>
@@ -46,7 +52,7 @@ export default async function ContactPage() {
 			</div>
 
 			<section className="contact__form-wrap" aria-labelledby="enquiry-heading">
-				<h2 id="enquiry-heading">Or send an enquiry</h2>
+				<h2 id="enquiry-heading">Send an enquiry</h2>
 				<ContactForm />
 			</section>
 		</div>

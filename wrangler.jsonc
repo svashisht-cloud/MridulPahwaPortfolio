@@ -15,6 +15,7 @@
 	"compatibility_flags": [
 		"global_fetch_strictly_public"
 	],
+	"triggers": { "crons": ["*/10 * * * *"] },
 	"assets": {
 		"binding": "ASSETS",
 		"directory": ".open-next/assets"
@@ -75,7 +76,7 @@
 	/**
 	 * Contact form -> email via Cloudflare Email Routing. The destination must be a
 	 * verified Email Routing address and the sender must be on the site's zone.
-	 * PLACEHOLDER addresses: replace before deploy.
+	 * Set the addresses once the sending domain and destination are verified.
 	 */
 	"send_email": [
 		{
@@ -83,8 +84,8 @@
 		}
 	],
 	"vars": {
-		"CONTACT_TO_EMAIL": "mridul@example.com",
-		"CONTACT_FROM_EMAIL": "contact@example.com",
+		"CONTACT_TO_EMAIL": "",
+		"CONTACT_FROM_EMAIL": "",
 		/**
 		 * Cloudflare Access (admin login). From Zero Trust > Access > Applications:
 		 * the team domain (<team>.cloudflareaccess.com) and the application's AUD tag.

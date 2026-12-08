@@ -3,7 +3,7 @@
  * error mapping, R2 clean-up and publishing (page revalidation).
  */
 import { getCloudflareContext } from "@opennextjs/cloudflare";
-import { IMAGE_WIDTHS, variantKey } from "../images";
+import { drainMediaCleanup } from "../media/cleanup";
 import { readJsonBody } from "../json-body";
 import { ConflictError, ValidationError, type PublishState } from "../data/admin";
 import type { Db } from "../data/queries";
@@ -43,6 +43,7 @@ export async function readJson(request: Request, max = 100_000): Promise<unknown
 }
 
 export function errorResponse(err: unknown): Response {
+	if (err instanceof Error && err.message.includes("Photo has expired")) return fail("That upload expired. Please upload the file again.", 409);
 	if (err instanceof ConflictError) return fail(err.message, 409);
 	if (err instanceof ValidationError) {
 		// One problem: say it plainly (some callers have no field to show it next to).
@@ -58,13 +59,13 @@ export async function idParam(params: Promise<{ id: string }>): Promise<string |
 	return ID_RE.test(id) ? id : null;
 }
 
-/** Removes a photo's web copies and original from R2. Missing objects are fine. */
-export async function deletePhotoObjects(env: CloudflareEnv, keys: string[]): Promise<void> {
-	if (keys.length === 0) return;
-	const variants = keys.flatMap((k) => IMAGE_WIDTHS.map((w) => variantKey(k, w)));
-	// R2 deletes up to 1,000 keys per call.
-	for (let i = 0; i < variants.length; i += 1000) await env.MEDIA_BUCKET?.delete(variants.slice(i, i + 1000));
-	for (let i = 0; i < keys.length; i += 1000) await env.ORIGINALS_BUCKET?.delete(keys.slice(i, i + 1000));
+/** The D1 change is committed. A failed cleanup stays queued for the Worker cron. */
+export async function flushPhotoCleanup(ctx: AdminContext): Promise<void> {
+	try {
+		await drainMediaCleanup(ctx.db, ctx.env);
+	} catch (err) {
+		console.error("Media cleanup pending", err);
+	}
 }
 
 /**
