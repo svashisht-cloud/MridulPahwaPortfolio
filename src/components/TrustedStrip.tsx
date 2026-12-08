@@ -5,6 +5,12 @@ import type { TrustedContent, TrustedItem } from "@/lib/types";
 const LOGO_H = 36;
 /** More than this many items scroll as a slow marquee; fewer sit in a centred row. */
 const MARQUEE_FROM = 7;
+/**
+ * Each scrolling copy holds the names this many times, so one copy is always
+ * wider than the screen; the track moves by exactly one copy, so the loop is
+ * seamless with no empty stretch before the names come round again.
+ */
+const REPEAT = 3;
 
 function Item({ item, hidden = false }: { item: TrustedItem; hidden?: boolean }) {
 	const content = item.logo ? (
@@ -49,14 +55,25 @@ export function TrustedStrip({ trusted }: { trusted: TrustedContent }) {
 								<Item item={it} />
 							</li>
 						))}
+						{/* The repeats in the first copy are for the eye only. */}
+						{scrolls &&
+							Array.from({ length: REPEAT - 1 }, (_, r) =>
+								items.map((it) => (
+									<li key={`${r}-${it.id}`} aria-hidden="true" data-repeat="">
+										<Item item={it} hidden />
+									</li>
+								)),
+							)}
 					</ul>
 					{scrolls && (
 						<ul className="trusted__row" aria-hidden="true">
-							{items.map((it) => (
-								<li key={it.id}>
-									<Item item={it} hidden />
-								</li>
-							))}
+							{Array.from({ length: REPEAT }, (_, r) =>
+								items.map((it) => (
+									<li key={`${r}-${it.id}`}>
+										<Item item={it} hidden />
+									</li>
+								)),
+							)}
 						</ul>
 					)}
 				</div>

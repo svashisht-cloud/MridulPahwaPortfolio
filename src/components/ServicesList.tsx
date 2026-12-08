@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { FloatPreview } from "@/components/fx/FloatPreview";
+import { useEffect, useRef, useState } from "react";
 import { MediaImage } from "@/components/MediaImage";
 import { GRID_SIZES } from "@/lib/images";
 import type { ImageMedia } from "@/lib/types";
@@ -18,15 +17,20 @@ export interface ServiceRow {
 }
 
 /**
- * /services as a hover list. Hovering a name floats its photo beside the
- * cursor and dims the others; clicking opens its details (one at a time),
- * and the floating photo steps aside over the open one so it can be read.
- * On touch screens the photo shows inside the opened details instead.
- * /services#<id> opens that service.
+ * /services: the list of services beside a sticky photo panel (wide screens).
+ *
+ * - The panel shows one service at a time, crossfading: the one hovered, else
+ *   the one open, else the one crossing the middle of the screen as you scroll.
+ *   Under it, the service's summary, price and "See the work".
+ * - Hovering a row wipes it with a solid ink fill and flips its colours.
+ * - Clicking opens its details (one at a time; /services#<id> opens one).
+ *   Below 1000px there is no panel: the photo shows inside the details.
  */
 export function ServicesList({ services }: { services: ServiceRow[] }) {
 	const [hovered, setHovered] = useState<string | null>(null);
 	const [open, setOpen] = useState<string | null>(null);
+	const [inView, setInView] = useState<string | null>(services[0]?.id ?? null);
+	const listRef = useRef<HTMLOListElement>(null);
 
 	useEffect(() => {
 		const fromHash = () => {
@@ -38,9 +42,26 @@ export function ServicesList({ services }: { services: ServiceRow[] }) {
 		return () => window.removeEventListener("hashchange", fromHash);
 	}, [services]);
 
+	// The row crossing the middle of the screen drives the panel while nothing is hovered.
+	useEffect(() => {
+		const rows = listRef.current?.querySelectorAll<HTMLElement>(".svc");
+		if (!rows?.length) return;
+		const io = new IntersectionObserver(
+			(entries) => {
+				for (const e of entries) if (e.isIntersecting) setInView(e.target.id);
+			},
+			{ rootMargin: "-45% 0px -45% 0px" },
+		);
+		rows.forEach((r) => io.observe(r));
+		return () => io.disconnect();
+	}, [services]);
+
+	const active = services.find((s) => s.id === (hovered ?? open ?? inView)) ?? services[0];
+	const withPhotos = services.filter((s) => s.photo);
+
 	return (
-		<>
-			<ol className="svc-list" data-hovering={hovered ? "" : undefined} onPointerLeave={() => setHovered(null)}>
+		<div className="svc-split" data-panel={withPhotos.length > 0 || undefined}>
+			<ol ref={listRef} className="svc-list" data-hovering={hovered ? "" : undefined} onPointerLeave={() => setHovered(null)}>
 				{services.map((s, i) => {
 					const isOpen = open === s.id;
 					return (
@@ -97,10 +118,30 @@ export function ServicesList({ services }: { services: ServiceRow[] }) {
 					);
 				})}
 			</ol>
-			<FloatPreview
-				items={services.flatMap((s) => (s.photo ? [{ key: s.id, media: s.photo }] : []))}
-				activeKey={hovered !== open ? hovered : null}
-			/>
-		</>
+
+			{withPhotos.length > 0 && active && (
+				<aside className="svc-stage" aria-hidden="true">
+					<div className="svc-stage__photos">
+						{withPhotos.map((s) => (
+							<span key={s.id} className="svc-stage__frame" data-on={s.id === active.id || undefined}>
+								<MediaImage media={s.photo!} sizes="(min-width: 1000px) 40vw, 1px" className="svc-stage__img" alt="" />
+							</span>
+						))}
+						<span className="svc-stage__tag">{active.name}</span>
+					</div>
+					<div className="svc-stage__text" key={active.id}>
+						<p className="svc-stage__summary">{active.summary}</p>
+						<p className="svc-stage__meta">
+							{active.price && <span>{active.price}</span>}
+							{active.workHref && (
+								<Link href={active.workHref} tabIndex={-1}>
+									See the work →
+								</Link>
+							)}
+						</p>
+					</div>
+				</aside>
+			)}
+		</div>
 	);
 }

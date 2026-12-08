@@ -24,6 +24,19 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
 	const [lenis, setLenis] = useState<Lenis | null>(null);
 	const nativeLock = useRef(false);
 
+	// A refresh starts at the top. Marking the current history entry "manual" as the
+	// page unloads stops the browser restoring its scroll on reload; back and
+	// forward inside the site are unaffected (they don't unload the page).
+	useEffect(() => {
+		const manual = () => {
+			history.scrollRestoration = "manual";
+		};
+		window.addEventListener("pagehide", manual);
+		const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+		if (nav?.type === "reload" && !location.hash) window.scrollTo(0, 0);
+		return () => window.removeEventListener("pagehide", manual);
+	}, []);
+
 	useEffect(() => {
 		const mq = window.matchMedia(REDUCED);
 		let instance: Lenis | null = null;

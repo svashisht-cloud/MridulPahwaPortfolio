@@ -91,3 +91,23 @@ export function whatsappUrl(whatsapp: Settings["whatsapp"], message: string = wh
 	if (!whatsapp.number) return null;
 	return `https://wa.me/${whatsapp.number}${message ? `?text=${encodeURIComponent(message)}` : ""}`;
 }
+
+/** /services: how a booking goes, step by step. PLACEHOLDER copy for Mridul to adjust. */
+export const SERVICES_STEPS = [
+	{ title: "A free call", text: "Twenty minutes to talk through your day, your ideas and your budget. No pressure, no hard sell." },
+	{ title: "Plan the day", text: "A shared timeline, a shot list for the must-haves, and the light, locations and people that matter." },
+	{ title: "The shoot", text: "I stay close and unobtrusive, so you can be present while the real moments happen on their own." },
+	{ title: "Your gallery", text: "A hand-edited online gallery in three to four weeks, with a sneak peek within a few days." },
+] as const;
+
+/** /services: common questions. PLACEHOLDER answers for Mridul to adjust. */
+export const SERVICES_FAQ = [
+	{
+		q: "Do you travel?",
+		a: "Yes, happily, wherever your story takes place. Travel costs are quoted up front, so there are no surprises.",
+	},
+	{ q: "How soon will we get our photos?", a: "A sneak peek within a few days, and the full hand-edited gallery in three to four weeks. Films take a little longer." },
+	{ q: "How many photos will we receive?", a: "It depends on the length of the day, but a full wedding day is usually 600 to 900 edited photos. Quality over quantity, always." },
+	{ q: "How do we book a date?", a: "Start with a free call. A signed agreement and a deposit secure your date, and the balance is due before the day." },
+	{ q: "Do you give RAW files?", a: "No. The editing is part of the look you're booking, so every photo you receive is finished and ready to print or share." },
+] as const;

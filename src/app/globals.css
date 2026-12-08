@@ -857,9 +857,6 @@ body {
 	width: max-content;
 	animation: marquee 48s linear infinite;
 }
-.marquee:hover .marquee__track {
-	animation-play-state: paused;
-}
 .marquee__group {
 	display: flex;
 	flex: none;
@@ -2001,9 +1998,9 @@ body {
 
 /* ---------- Services ---------- */
 .services {
-	max-width: 1200px;
+	max-width: 1320px;
 	margin-inline: auto;
-	padding: clamp(48px, 7vw, 96px) clamp(20px, 5vw, 64px) clamp(80px, 9vw, 130px);
+	padding: clamp(16px, 3vw, 40px) clamp(20px, 5vw, 64px) clamp(80px, 9vw, 130px);
 }
 .services__head {
 	display: flex;
@@ -2024,14 +2021,46 @@ body {
 	scroll-margin-top: 120px;
 }
 .svc__head {
+	position: relative;
+	isolation: isolate;
 	display: grid;
 	grid-template-columns: auto 1fr auto auto;
 	align-items: center;
 	gap: clamp(14px, 2.4vw, 36px);
 	width: 100%;
-	padding: clamp(18px, 2.4vw, 30px) 4px;
+	padding: clamp(18px, 2.4vw, 30px) clamp(8px, 1.4vw, 20px);
 	text-align: left;
 	transition: opacity 0.35s ease, color 0.35s ease;
+}
+/* The ink wipe: a solid fill sweeps in from the left on hover, and the row's colours flip. */
+.svc__head::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: var(--foreground);
+	transform: scaleX(0);
+	transform-origin: left center;
+	transition: transform 0.55s cubic-bezier(0.7, 0, 0.2, 1);
+}
+.svc[data-hovered] .svc__head::before,
+.svc__head:focus-visible::before {
+	transform: scaleX(1);
+}
+.svc[data-hovered] .svc__head,
+.svc__head:focus-visible {
+	color: var(--background);
+}
+.svc[data-hovered] .svc__num,
+.svc[data-hovered] .svc__price,
+.svc__head:focus-visible .svc__num,
+.svc__head:focus-visible .svc__price {
+	color: var(--background);
+}
+@media (prefers-reduced-motion: reduce) {
+	.svc__head::before {
+		transition: none;
+	}
 }
 /* Hovering one dims the rest. */
 .svc-list[data-hovering] .svc:not([data-hovered]):not([data-open]) .svc__head {
@@ -2056,7 +2085,7 @@ body {
 .svc[data-hovered] .svc__name,
 .svc__head:focus-visible .svc__name {
 	transform: translateX(clamp(8px, 1.4vw, 22px));
-	color: var(--accent);
+	color: var(--background);
 }
 .svc__price {
 	font-family: var(--font-mono), ui-monospace, monospace;
@@ -2065,6 +2094,241 @@ body {
 	color: var(--soft);
 	white-space: nowrap;
 }
+/* Wide screens: the list beside a sticky photo panel. */
+.svc-split {
+	position: relative;
+}
+.svc-stage {
+	display: none;
+}
+@media (min-width: 1000px) {
+	.svc-split[data-panel] {
+		display: grid;
+		grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+		align-items: start;
+		gap: clamp(40px, 4.5vw, 72px);
+	}
+	.svc-split[data-panel] .svc__name {
+		font-size: clamp(30px, 3.5vw, 58px);
+		white-space: nowrap;
+	}
+	/* The panel shows the photo, so the details don't repeat it. */
+	.svc-split[data-panel] .svc__photo {
+		display: none;
+	}
+	.svc-split[data-panel] .svc__body {
+		grid-template-columns: 1fr;
+	}
+	.svc-stage {
+		position: sticky;
+		top: 110px;
+		display: grid;
+		gap: 18px;
+	}
+}
+.svc-stage__photos {
+	position: relative;
+	aspect-ratio: 4 / 5;
+	max-height: calc(100svh - 260px);
+	width: 100%;
+	overflow: clip;
+	border-radius: 22px;
+	background: var(--placeholder);
+}
+.svc-stage__frame {
+	position: absolute;
+	inset: 0;
+	opacity: 0;
+	transform: scale(1.06);
+	transition:
+		opacity 0.6s ease,
+		transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.svc-stage__frame[data-on] {
+	opacity: 1;
+	transform: none;
+}
+.svc-stage__img {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.svc-stage__tag {
+	position: absolute;
+	left: 16px;
+	bottom: 16px;
+	padding: 6px 12px;
+	border-radius: 999px;
+	background: rgb(0 0 0 / 0.55);
+	backdrop-filter: blur(6px);
+	color: #fff;
+	font-family: var(--font-mono), ui-monospace, monospace;
+	font-size: 12px;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+.svc-stage__text {
+	display: grid;
+	gap: 8px;
+	animation: svc-stage-in 0.5s ease both;
+}
+@keyframes svc-stage-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+.svc-stage__summary {
+	color: var(--soft);
+	line-height: 1.6;
+}
+.svc-stage__meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+	font-family: var(--font-mono), ui-monospace, monospace;
+	font-size: 12px;
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}
+.svc-stage__meta a {
+	text-underline-offset: 4px;
+}
+.svc-stage__meta a:hover {
+	text-decoration: underline;
+}
+@media (prefers-reduced-motion: reduce) {
+	.svc-stage__frame,
+	.svc-stage__text {
+		transition: opacity 0.2s;
+		transform: none;
+		animation: none;
+	}
+}
+
+/* The hero's prints: fanned out like photos on a table, drifting with the mouse. */
+.svc-fan {
+	--mx: 0;
+	--my: 0;
+	position: relative;
+	display: flex;
+	justify-content: center;
+	width: 100%;
+	height: clamp(220px, 26vw, 340px);
+	margin-top: clamp(12px, 2vw, 28px);
+}
+.svc-fan__print {
+	--w: clamp(120px, 15vw, 220px);
+	position: absolute;
+	top: 0;
+	left: calc(50% - var(--w) / 2);
+	width: var(--w);
+	aspect-ratio: 4 / 5;
+	padding: 8px 8px 28px;
+	background: #fbf8f3;
+	box-shadow:
+		0 18px 40px rgb(0 0 0 / 0.18),
+		0 2px 6px rgb(0 0 0 / 0.12);
+	transform: translate(calc(var(--i) * var(--w) * 0.78 + var(--mx) * var(--depth) * 26px), calc(var(--i) * var(--i) * 10px + var(--my) * var(--depth) * 18px))
+		rotate(calc(var(--i) * 6deg));
+	transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.4s;
+	animation: svc-fan-in 1.1s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+	animation-delay: calc((var(--i) + 3) * 60ms);
+}
+@keyframes svc-fan-in {
+	from {
+		transform: translate(0, 30px) rotate(0deg);
+		opacity: 0;
+	}
+}
+.svc-fan__print:hover,
+.svc-fan__print:focus-visible {
+	z-index: 5;
+	box-shadow: 0 30px 60px rgb(0 0 0 / 0.28);
+	transform: translate(calc(var(--i) * var(--w) * 0.78), -18px) rotate(0deg) scale(1.06);
+}
+.svc-fan__img {
+	display: block;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.svc-fan__label {
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: 6px;
+	text-align: center;
+	color: #3a332c;
+	font-family: var(--font-brush), cursive;
+	font-size: clamp(12px, 1.1vw, 16px);
+	line-height: 1;
+}
+@media (max-width: 600px) {
+	.svc-fan__print {
+		transform: translate(calc(var(--i) * var(--w) * 0.55), calc(var(--i) * var(--i) * 6px)) rotate(calc(var(--i) * 7deg));
+	}
+	.svc-fan__print:hover {
+		transform: translate(calc(var(--i) * var(--w) * 0.55), -10px) rotate(0deg);
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.svc-fan__print {
+		animation: none;
+		transition: none;
+	}
+}
+
+/* How booking works (the About page's step styles) and the FAQ. */
+.svc-steps {
+	padding-inline: 0;
+}
+@media (min-width: 1000px) {
+	.svc-steps .about-steps__list {
+		grid-template-columns: repeat(4, 1fr);
+	}
+}
+.svc-faq {
+	max-width: 860px;
+	margin-inline: auto;
+	padding-top: clamp(72px, 9vw, 130px);
+}
+.svc-faq__list {
+	border-top: 1px solid var(--line-strong);
+}
+.svc-faq__item {
+	border-bottom: 1px solid var(--line-strong);
+}
+.svc-faq__item summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 20px;
+	padding: clamp(18px, 2vw, 26px) 4px;
+	cursor: pointer;
+	list-style: none;
+	font-family: var(--font-display), var(--font-raleway), sans-serif;
+	font-weight: 800;
+	font-size: clamp(18px, 1.8vw, 26px);
+	letter-spacing: -0.01em;
+	text-transform: uppercase;
+}
+.svc-faq__item summary::-webkit-details-marker {
+	display: none;
+}
+.svc-faq__item summary:hover {
+	color: var(--brush);
+}
+.svc-faq__item[open] .svc__icon::after {
+	transform: rotate(0deg);
+}
+.svc-faq__item p {
+	max-width: 640px;
+	padding: 0 4px clamp(20px, 2.4vw, 28px);
+	color: var(--soft);
+	line-height: 1.7;
+}
+
 /* A plus that turns into a minus. */
 .svc__icon {
 	position: relative;
@@ -2125,12 +2389,6 @@ body {
 	width: 100%;
 	height: 100%;
 	object-fit: cover;
-}
-/* With a mouse the photo floats beside the cursor instead (FloatPreview). */
-@media (hover: hover) and (pointer: fine) {
-	.svc__photo {
-		display: none;
-	}
 }
 .svc__text {
 	display: flex;
@@ -2516,7 +2774,7 @@ body {
 .work-page {
 	max-width: 1320px;
 	margin-inline: auto;
-	padding: clamp(48px, 7vw, 96px) clamp(16px, 4vw, 56px) clamp(80px, 9vw, 130px);
+	padding: clamp(16px, 3vw, 40px) clamp(16px, 4vw, 56px) clamp(80px, 9vw, 130px);
 }
 .work-page__head {
 	display: flex;
@@ -4013,7 +4271,8 @@ a:focus-visible > .roll .roll__row--copy .roll__ch {
 .trusted[data-scroll] .trusted__track {
 	justify-content: flex-start;
 	width: max-content;
-	animation: marquee 40s linear infinite;
+	/* Each copy holds the names 3 times: keep the pace of one pass per ~40s. */
+	animation: marquee 120s linear infinite;
 }
 .trusted[data-scroll] .trusted__track:hover {
 	animation-play-state: paused;
@@ -4070,7 +4329,8 @@ a.trusted__item:hover .trusted__logo {
 		animation: none;
 		width: auto;
 	}
-	.trusted[data-scroll] .trusted__row:last-child[aria-hidden] {
+	.trusted[data-scroll] .trusted__row:last-child[aria-hidden],
+	.trusted[data-scroll] .trusted__row [data-repeat] {
 		display: none;
 	}
 	.trusted[data-scroll] .trusted__row {

@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { MarqueeSpeed } from "@/components/fx/MarqueeSpeed";
 
 export interface MarqueeItem {
 	label: string;
@@ -40,7 +39,6 @@ export function Marquee({ items, label, id }: { items: readonly MarqueeItem[]; l
 					</div>
 				))}
 			</div>
-			<MarqueeSpeed />
 		</section>
 	);
 }
