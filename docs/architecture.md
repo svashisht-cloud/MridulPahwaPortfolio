@@ -253,7 +253,7 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 ## Free-tier limits
 | Limit | Free | Our guard |
 | --- | --- | --- |
-| Worker size | 3 MB gzip | currently **≈1.24 MB** gzip (1,237 KiB, deployed 2026-12-08); no heavy dependencies |
+| Worker size | 3 MB gzip | currently **≈1.25 MB** gzip (1,249 KiB, deployed 2026-12-08); no heavy dependencies |
 | CPU per request | 10 ms | static or cached public pages |
 | Requests | 100k a day | static assets don't count; until launch each photo view is 1 Worker request (`/media/*`, browser-cached for a year) |
 | Image resizes | 5,000 unique a month | not used: the browser makes both copies at upload |
