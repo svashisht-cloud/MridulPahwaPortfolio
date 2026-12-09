@@ -1,10 +1,11 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/share";
 import Link from "next/link";
 import { MediaImage } from "@/components/MediaImage";
 import { GRID_SIZES } from "@/lib/images";
 import { listCategories } from "@/lib/data";
 
-export const metadata: Metadata = { title: "Portfolios" };
+export const metadata: Metadata = shareMetadata({ title: "Portfolios", description: "Weddings, events, portraits and more: browse the work by kind.", path: "/portfolios" });
 
 /** One card per category with published work; each opens /portfolios/[category]. */
 export default async function PortfoliosPage() {

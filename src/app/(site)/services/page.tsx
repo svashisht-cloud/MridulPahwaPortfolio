@@ -1,5 +1,6 @@
 import { SplitLetters } from "@/components/fx/SplitLetters";
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/share";
 import { BrushText } from "@/components/home/BrushText";
 import { PillButton } from "@/components/home/PillButton";
 import { ServicesFan } from "@/components/ServicesFan";
@@ -8,10 +9,11 @@ import { getServicePhotos, getSettings } from "@/lib/data";
 import { visibleServices } from "@/lib/services";
 import { SERVICES_FAQ, SERVICES_STEPS } from "@/lib/site-config";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = shareMetadata({
 	title: "Services",
-	description: "Weddings, pre-wedding shoots, events, portraits and films.",
-};
+	description: "Weddings, pre-wedding shoots, events, portraits and films: what's included and how booking works.",
+	path: "/services",
+});
 
 /**
  * What Mridul offers (the `services` setting, edited in the admin). A

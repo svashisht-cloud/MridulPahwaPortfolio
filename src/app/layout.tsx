@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Archivo, JetBrains_Mono, Permanent_Marker, Raleway } from "next/font/google";
+import { shareMetadata } from "@/lib/share";
 import { SITE_NAME, SITE_URL } from "@/lib/site-config";
 import { THEME_SCRIPT } from "@/lib/theme";
 import "./globals.css";
@@ -35,7 +36,10 @@ const brush = Permanent_Marker({
 export const metadata: Metadata = {
 	metadataBase: new URL(SITE_URL),
 	title: { default: `${SITE_NAME}: Photography & Film`, template: `%s | ${SITE_NAME}` },
-	description: "Photography and videography portfolio.",
+	applicationName: SITE_NAME,
+	// The default link preview; pages set their own title through shareMetadata().
+	...shareMetadata({ path: "/" }),
+	icons: { icon: [{ url: "/favicon.svg", type: "image/svg+xml" }], apple: "/apple-touch-icon.png" },
 };
 
 /** Shared by the public site ((site)/layout.tsx) and the admin (admin/layout.tsx). */
@@ -50,7 +54,6 @@ export default function RootLayout({
 			<head>
 				{/* Runs before paint so a cached page never flashes the wrong theme. */}
 				<script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
-				<link rel="icon" href="/favicon.svg" type="image/svg+xml"></link>
 			</head>
 			<body className={`${raleway.variable} ${mono.variable} ${display.variable} ${brush.variable} antialiased`}>{children}</body>
 		</html>

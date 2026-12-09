@@ -1,5 +1,5 @@
 import { SignatureName } from "@/components/fx/SignatureName";
-import { whatsappUrl } from "@/lib/site-config";
+import { SITE_CREDIT, whatsappUrl } from "@/lib/site-config";
 import type { Settings } from "@/lib/types";
 
 const FOOTER_HEADLINE = "Let's create together.";
@@ -53,6 +53,9 @@ export function SiteFooter({ settings }: { settings: Settings }) {
 						{/* For the site owner; Cloudflare Access asks for the login. */}
 						<a href="/admin" className="site-footer__studio">
 							Studio login
+						</a>
+						<a href={SITE_CREDIT.url} className="site-footer__credit" target="_blank" rel="noopener" data-cursor="Say hi">
+							Made by <span>{SITE_CREDIT.name}</span> ↗
 						</a>
 					</p>
 					<ul>

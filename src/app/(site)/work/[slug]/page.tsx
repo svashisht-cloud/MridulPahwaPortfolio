@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { photoShareImage, shareMetadata } from "@/lib/share";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Fragment, ViewTransition } from "react";
@@ -6,7 +7,7 @@ import { Lightbox } from "@/components/fx/Lightbox";
 import { MediaImage } from "@/components/MediaImage";
 import { ReviewCard } from "@/components/ReviewQuote";
 import { YouTubeFacade } from "@/components/YouTubeFacade";
-import { PAIR_SIZES, imageUrl } from "@/lib/images";
+import { PAIR_SIZES } from "@/lib/images";
 import { CAP_IMAGE_HEIGHT, PAIR_MAX_LOOKAHEAD, PAIR_PORTRAITS, PORTRAIT_MAX_RATIO } from "@/lib/layout-config";
 import { getProject, listProjectSlugs } from "@/lib/data";
 import { aspectRatio, groupMediaRows } from "@/lib/rows";
@@ -28,11 +29,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const { project } = data;
 	// The same cover the cards use: the chosen one, else the first photo.
 	const cover = project.media.find((m) => m.id === project.coverMediaId && m.kind === "image") ?? project.media.find((m) => m.kind === "image");
-	return {
+	return shareMetadata({
 		title: project.title,
-		description: project.description ?? undefined,
-		openGraph: cover?.kind === "image" ? { images: [{ url: imageUrl(cover.r2Key, 1200), width: 1200 }] } : undefined,
-	};
+		description: project.description || undefined,
+		path: `/work/${project.slug}`,
+		image: cover?.kind === "image" ? photoShareImage(cover, project.title) : undefined,
+	});
 }
 
 export default async function ProjectPage({ params }: Props) {

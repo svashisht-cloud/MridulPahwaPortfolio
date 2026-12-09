@@ -14,6 +14,9 @@ export const SITE_NAME = "Mridul Pahwa";
  */
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://mridulpahwa.com";
 
+/** The footer's maker credit. */
+export const SITE_CREDIT = { name: "Shubh Vashisht", url: "https://svashisht-business.vercel.app/" } as const;
+
 /** The default line under the name in the header (the `site_tagline` setting wins). */
 export const SITE_TAGLINE = "Event & Wedding Photographer";
 

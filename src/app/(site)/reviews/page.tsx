@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/share";
 import Link from "next/link";
 import { MediaImage } from "@/components/MediaImage";
 import { ReviewCard, Stars, reviewByline } from "@/components/ReviewQuote";
@@ -8,10 +9,11 @@ import { PillButton } from "@/components/home/PillButton";
 import { listReviews } from "@/lib/data";
 import type { Review } from "@/lib/types";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = shareMetadata({
 	title: "Kind words",
 	description: "What couples, families and brands say about working with Mridul.",
-};
+	path: "/reviews",
+});
 
 /** The average shows only with enough reviews to mean something. */
 const AVERAGE_FROM = 3;
