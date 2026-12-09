@@ -1,5 +1,6 @@
 import { SplitLetters } from "@/components/fx/SplitLetters";
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/share";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { WorkBrowser } from "@/components/WorkBrowser";
@@ -18,7 +19,13 @@ type Props = { params: Promise<{ category: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
 	const data = await getCategory((await params).category);
-	return data ? { title: `${data.category.name} portfolio` } : {};
+	return data
+		? shareMetadata({
+				title: `${data.category.name} portfolio`,
+				description: data.category.description || undefined,
+				path: `/portfolios/${data.category.slug}`,
+			})
+		: {};
 }
 
 export default async function CategoryPage({ params }: Props) {

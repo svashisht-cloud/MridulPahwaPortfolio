@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/share";
 import { ReviewForm } from "@/components/ReviewForm";
 import { REVIEW_PAGE_PROJECTS, getReviewPage, getSettings } from "@/lib/data";
 
 export const metadata: Metadata = {
-	title: "Leave a review",
-	description: "Tell Mridul how your shoot went.",
+	...shareMetadata({ title: "Leave a review", description: "Tell Mridul how your shoot went. It takes a minute.", path: "/review" }),
 	robots: { index: false, follow: false },
 };
 

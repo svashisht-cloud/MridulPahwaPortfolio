@@ -4,6 +4,7 @@ import { MediaImage } from "@/components/MediaImage";
 import { ReviewForm } from "@/components/ReviewForm";
 import { REVIEW_PAGE_PROJECTS, getReviewPage, getSettings, listReviewLinkCodes } from "@/lib/data";
 import { isReviewCode } from "@/lib/reviews";
+import { photoShareImage, shareMetadata } from "@/lib/share";
 
 // Links made after a deploy render on first visit, then are cached. Unknown or
 // switched-off codes 404; switching a link re-renders its page.
@@ -13,12 +14,23 @@ export async function generateStaticParams() {
 	return (await listReviewLinkCodes()).map((code) => ({ code }));
 }
 
-export const metadata: Metadata = {
-	title: "Leave a review",
-	robots: { index: false, follow: false },
-};
-
 type Props = { params: Promise<{ code: string }> };
+
+/** The preview when Mridul sends the link: "How was <project>?" over its cover. Same cached query as the page. */
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+	const { code } = await params;
+	const link = isReviewCode(code) ? (await getReviewPage(code)).link : null;
+	const cover = link?.project?.cover;
+	return {
+		...shareMetadata({
+			title: link?.project ? `How was ${link.project.title}?` : "Leave a review",
+			description: "A few honest words about working together. It takes about two minutes.",
+			path: `/review/${code}`,
+			image: cover ? photoShareImage(cover) : undefined,
+		}),
+		robots: { index: false, follow: false },
+	};
+}
 
 /** A review link for one customer or project: /review/<code>. */
 export default async function ReviewLinkPage({ params }: Props) {

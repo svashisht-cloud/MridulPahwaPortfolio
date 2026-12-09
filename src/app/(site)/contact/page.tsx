@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/share";
 import { ContactForm } from "@/components/ContactForm";
 import { BrushText } from "@/components/home/BrushText";
 import { MediaImage } from "@/components/MediaImage";
@@ -6,10 +7,11 @@ import { SocialLinks } from "@/components/SocialIcon";
 import { getSettings } from "@/lib/data";
 import { CONTACT_COPY, aboutPhoto, whatsappUrl } from "@/lib/site-config";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = shareMetadata({
 	title: "Contact",
-	description: "Book a call, message on WhatsApp, or send an enquiry.",
-};
+	description: "Book a free call, message on WhatsApp, or send an enquiry about your wedding, event or shoot.",
+	path: "/contact",
+});
 
 interface Way {
 	id?: string;

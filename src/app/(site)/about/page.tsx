@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/share";
 import { CountUp } from "@/components/fx/CountUp";
 import { PolaroidPile } from "@/components/fx/PolaroidPile";
 import { BrushText } from "@/components/home/BrushText";
@@ -8,7 +9,7 @@ import { MediaImage } from "@/components/MediaImage";
 import { getSettings, listProjects } from "@/lib/data";
 import { aboutPhoto } from "@/lib/site-config";
 
-export const metadata: Metadata = { title: "About" };
+export const metadata: Metadata = shareMetadata({ title: "About", description: "Meet Mridul Pahwa: the story, the way he works, and a few favourite moments.", path: "/about" });
 
 /**
  * About: Mridul's photo and story, quick facts that count up, how he works,

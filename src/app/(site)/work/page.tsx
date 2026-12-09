@@ -1,9 +1,10 @@
 import { SplitLetters } from "@/components/fx/SplitLetters";
 import type { Metadata } from "next";
+import { shareMetadata } from "@/lib/share";
 import { WorkBrowser } from "@/components/WorkBrowser";
 import { listProjects } from "@/lib/data";
 
-export const metadata: Metadata = { title: "Projects" };
+export const metadata: Metadata = shareMetadata({ title: "Projects", description: "Every wedding, event and shoot by Mridul Pahwa, in one place.", path: "/work" });
 
 export default async function ProjectsPage() {
 	return (
