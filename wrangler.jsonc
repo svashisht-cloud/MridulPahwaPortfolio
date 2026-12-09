@@ -121,7 +121,7 @@
 		 * key is public; the secret is a Worker secret: wrangler secret put TURNSTILE_SECRET_KEY.
 		 * Either missing = the enquiry form stays hidden.
 		 */
-		"TURNSTILE_SITE_KEY": "",
+		"TURNSTILE_SITE_KEY": "0x4AAAAAAGn93y3Fix8cDk_U",
 		/**
 		 * Cloudflare Access (admin login). From Zero Trust > Access > Applications:
 		 * the team domain (<team>.cloudflareaccess.com) and the application's AUD tag.
