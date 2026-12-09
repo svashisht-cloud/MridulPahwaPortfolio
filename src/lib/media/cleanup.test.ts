@@ -221,6 +221,8 @@ describe("the home video", () => {
 		video: { r2Key: video, width: 1920, height: 1080, duration: 20 },
 		poster: { r2Key: POSTER, width: 1920, height: 1080 },
 		caption: "",
+		heading: "",
+		text: "",
 		sound: false,
 		enabled: true,
 	});

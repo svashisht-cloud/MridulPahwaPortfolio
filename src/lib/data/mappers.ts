@@ -349,6 +349,8 @@ export function parseHomeVideo(v: unknown): HomeVideo | null {
 		video: { r2Key: video.r2Key, width: Math.round(vw), height: Math.round(vh), duration: Math.round(duration * 10) / 10 },
 		poster: { r2Key: poster.r2Key, width: Math.round(pw), height: Math.round(ph) },
 		caption: (str(v.caption) ?? "").trim().slice(0, 40),
+		heading: (str(v.heading) ?? "").trim().slice(0, 80),
+		text: (str(v.text) ?? "").trim().slice(0, 200),
 		sound: v.sound === true,
 		enabled: v.enabled !== false,
 	};

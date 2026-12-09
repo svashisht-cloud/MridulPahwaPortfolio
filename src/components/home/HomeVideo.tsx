@@ -5,6 +5,7 @@ import { FULL_BLEED_SIZES, videoUrl } from "@/lib/images";
 import { MRIDUL_PHOTO } from "@/lib/site-config";
 import type { HomeVideo as HomeVideoSetting } from "@/lib/types";
 import { MediaImage } from "../MediaImage";
+import { BrushText } from "./BrushText";
 
 const REDUCED = "(prefers-reduced-motion: reduce)";
 const subscribeReduced = (cb: () => void) => {
@@ -20,6 +21,8 @@ const subscribeReduced = (cb: () => void) => {
  * quarter of the screen (not covered by the next section).
  * With reduced motion it stays on the still frame until the visitor presses
  * Play. A sound button shows when the admin marked the clip as having sound.
+ * Optional words sit bottom-left over a dark gradient, so they read over any
+ * video: the caption (small mono line), a headline (`*word*` brushed) and a sentence.
  */
 export function HomeVideo({ video }: { video: HomeVideoSetting }) {
 	const ref = useRef<HTMLVideoElement>(null);
@@ -117,11 +120,21 @@ export function HomeVideo({ video }: { video: HomeVideoSetting }) {
 				loop
 				playsInline
 				preload="none"
-				aria-label={video.caption || "Showreel"}
+				aria-label={video.heading.replace(/\*/g, "") || video.caption || "Showreel"}
 				onPlaying={() => setReady(true)}
 			/>
 			<div className="home-video__scrim" aria-hidden="true" />
-			{video.caption && <p className="home-video__caption">{video.caption}</p>}
+			{(video.caption || video.heading || video.text) && (
+				<div className="home-video__copy" data-has-text={video.heading || video.text ? "" : undefined}>
+					{video.caption && <p className="home-video__caption">{video.caption}</p>}
+					{video.heading && (
+						<h2 className="home-video__heading">
+							<BrushText text={video.heading} />
+						</h2>
+					)}
+					{video.text && <p className="home-video__text">{video.text}</p>}
+				</div>
+			)}
 			<div className="home-video__controls">
 				{still && (
 					<button type="button" className="home-video__btn" onClick={() => setWanted(!playing)} aria-pressed={playing}>

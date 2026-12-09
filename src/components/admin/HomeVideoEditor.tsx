@@ -77,6 +77,8 @@ async function grabFrame(video: HTMLVideoElement): Promise<File> {
 export function HomeVideoEditor() {
 	const [saved, setSaved] = useState<HomeVideo | null | undefined>(undefined);
 	const [caption, setCaption] = useState("");
+	const [heading, setHeading] = useState("");
+	const [text, setText] = useState("");
 	const [sound, setSound] = useState(false);
 	const [enabled, setEnabled] = useState(true);
 	const [picked, setPicked] = useState<Picked | null>(null);
@@ -91,6 +93,8 @@ export function HomeVideoEditor() {
 	const fill = (v: HomeVideo | null) => {
 		setSaved(v);
 		setCaption(v?.caption ?? "");
+		setHeading(v?.heading ?? "");
+		setText(v?.text ?? "");
 		setSound(v?.sound ?? false);
 		setEnabled(v?.enabled ?? true);
 	};
@@ -158,6 +162,8 @@ export function HomeVideoEditor() {
 						video: { r2Key: videoKey, width: picked.width, height: picked.height, duration: Math.round(picked.duration * 10) / 10 },
 						poster: { r2Key: posterKey, width: poster.width, height: poster.height },
 						caption: caption.trim(),
+						heading: heading.trim(),
+						text: text.trim(),
 						sound,
 						enabled: true,
 					},
@@ -170,7 +176,13 @@ export function HomeVideoEditor() {
 			}
 		});
 
-	const dirty = saved !== null && (caption.trim() !== saved.caption || sound !== saved.sound || enabled !== saved.enabled);
+	const dirty =
+		saved !== null &&
+		(caption.trim() !== saved.caption ||
+			heading.trim() !== saved.heading ||
+			text.trim() !== saved.text ||
+			sound !== saved.sound ||
+			enabled !== saved.enabled);
 
 	return (
 		<section className="admin-panel">
@@ -233,7 +245,7 @@ export function HomeVideoEditor() {
 					className="admin-form"
 					onSubmit={(e) => {
 						e.preventDefault();
-						void run(() => save({ ...saved, caption: caption.trim(), sound, enabled }, "Saved. The home page updates on its next visit."));
+						void run(() => save({ ...saved, caption: caption.trim(), heading: heading.trim(), text: text.trim(), sound, enabled }, "Saved. The home page updates on its next visit."));
 					}}
 				>
 					<video
@@ -250,9 +262,21 @@ export function HomeVideoEditor() {
 					<p className="admin-hint">
 						{saved.video.duration.toFixed(1)} s, {saved.video.width}×{saved.video.height}
 					</p>
+					<p className="admin-hint">
+						Words over the video, bottom left, on a soft dark shade so they read over any clip. All optional: leave them empty for the video alone.
+					</p>
 					<label className="admin-field">
-						<span>Caption (optional, small, bottom left)</span>
+						<span>Small line (above the headline)</span>
 						<input type="text" value={caption} maxLength={40} placeholder="Showreel 2026" onChange={(e) => setCaption(e.target.value)} />
+					</label>
+					<label className="admin-field">
+						<span>Headline</span>
+						<input type="text" value={heading} maxLength={80} placeholder="Stories in *motion*" onChange={(e) => setHeading(e.target.value)} />
+						<small className="admin-hint">Put a word between *stars* to brush it in gold, like the other home headlines.</small>
+					</label>
+					<label className="admin-field">
+						<span>Text under the headline</span>
+						<textarea rows={2} value={text} maxLength={200} placeholder="Films for weddings, events and brands." onChange={(e) => setText(e.target.value)} />
 					</label>
 					<label className="admin-check">
 						<input type="checkbox" checked={sound} onChange={(e) => setSound(e.target.checked)} />

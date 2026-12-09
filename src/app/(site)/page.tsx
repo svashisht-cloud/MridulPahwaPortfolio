@@ -36,7 +36,7 @@ export default async function HomePage() {
 				<HomeHero panels={hero} headline={settings.heroHeadline} textSize={settings.heroText} />
 			</StackSection>
 			{settings.homeVideo?.enabled && (
-				<StackSection index={++n} tone="hero" aria-label={settings.homeVideo.caption || "Showreel"}>
+				<StackSection index={++n} tone="hero" aria-label={settings.homeVideo.heading.replace(/\*/g, "") || settings.homeVideo.caption || "Showreel"}>
 					<HomeVideo video={settings.homeVideo} />
 				</StackSection>
 			)}

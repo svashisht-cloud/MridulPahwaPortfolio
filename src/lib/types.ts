@@ -223,7 +223,12 @@ export interface StripWord {
 export interface HomeVideo {
 	video: { r2Key: string; width: number; height: number; duration: number };
 	poster: { r2Key: string; width: number; height: number };
+	/** The small mono line over the video (above the headline). */
 	caption: string;
+	/** The headline over the video; `*word*` is brushed. Empty = none. */
+	heading: string;
+	/** A sentence under the headline. Empty = none. */
+	text: string;
 	/** Show a sound button (the clip has audio worth hearing). */
 	sound: boolean;
 	enabled: boolean;
