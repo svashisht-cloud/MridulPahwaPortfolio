@@ -2,7 +2,7 @@
  * Services: the defaults used until the admin saves its own list (the
  * `services` setting), and small helpers shared by the site and the admin.
  */
-import type { ServiceItem } from "./types";
+import type { ServiceItem, StripWord } from "./types";
 
 const service = (s: Partial<ServiceItem> & Pick<ServiceItem, "id" | "name" | "summary" | "includes">): ServiceItem => ({
 	categorySlug: null,
@@ -57,4 +57,14 @@ export function visibleServices(services: ServiceItem[]): ServiceItem[] {
 /** Marquee items: one link per visible service. */
 export function serviceLinks(services: ServiceItem[]): { label: string; href: string }[] {
 	return visibleServices(services).map((s) => ({ label: s.name, href: `/services#${s.id}` }));
+}
+
+/**
+ * The home band's words: the `strip` setting (a word linked to a service goes
+ * to it on /services, if that service is still shown), else one per visible service.
+ */
+export function stripLinks(strip: StripWord[] | null, services: ServiceItem[]): { label: string; href?: string }[] {
+	if (!strip) return serviceLinks(services);
+	const shown = new Set(visibleServices(services).map((s) => s.id));
+	return strip.map((w) => ({ label: w.text, href: w.serviceId && shown.has(w.serviceId) ? `/services#${w.serviceId}` : undefined }));
 }

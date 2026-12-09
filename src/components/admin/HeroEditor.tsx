@@ -3,15 +3,16 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AdminPhoto } from "@/lib/data/admin";
 import { imageUrl } from "@/lib/images";
-import { HERO_HEADLINE } from "@/lib/site-config";
-import { HERO_TEXT_SIZES, type HeroTextSize } from "@/lib/types";
+import { HERO_HEADLINE_LINES, HERO_TEXT_SIZES, type HeroTextSize } from "@/lib/types";
 import { api } from "./api";
 import { SplitLetters } from "../fx/SplitLetters";
 import { PhotoPicker } from "./PhotoPicker";
+import { HomeTextCards } from "./SettingsEditor";
 
 interface HeroState {
 	photos: AdminPhoto[];
 	textSize: HeroTextSize;
+	headline: string[];
 	max: number;
 }
 
@@ -24,7 +25,17 @@ const SLOT_NAMES = ["Left", "Middle", "Right"];
  * this browser window and scaled down to fit the panel, so the headline, frame
  * and crops match the home page exactly. Empty slots offer "Choose photo".
  */
-function HeroPreview({ slots, textSize, onChoose }: { slots: (AdminPhoto | null)[]; textSize: HeroTextSize; onChoose: (i: number) => void }) {
+function HeroPreview({
+	slots,
+	headline,
+	textSize,
+	onChoose,
+}: {
+	slots: (AdminPhoto | null)[];
+	headline: string[];
+	textSize: HeroTextSize;
+	onChoose: (i: number) => void;
+}) {
 	const outer = useRef<HTMLDivElement>(null);
 	const stage = useRef<HTMLDivElement>(null);
 	const [fit, setFit] = useState<{ scale: number; height: number } | null>(null);
@@ -74,8 +85,8 @@ function HeroPreview({ slots, textSize, onChoose }: { slots: (AdminPhoto | null)
 					</div>
 					<div className="home-hero__scrim" aria-hidden="true" />
 					<p className="home-hero__headline" aria-hidden="true">
-						{HERO_HEADLINE.map((line, i) => (
-							<span key={line} className={i === 0 ? "home-hero__accent" : undefined}>
+						{headline.map((line, i) => (
+							<span key={i} className={i === 0 ? "home-hero__accent" : undefined}>
 								<SplitLetters text={line} />
 							</span>
 						))}
@@ -90,12 +101,15 @@ function HeroPreview({ slots, textSize, onChoose }: { slots: (AdminPhoto | null)
  * The home hero: three photo slots shown the way the home page lays them out
  * (side by side, headline over them; see `HeroPreview`). Each slot is chosen from every uploaded
  * photo, can be swapped with its neighbour or cleared; the headline size
- * (small, medium, large) and the whole row save at once. With no photos chosen, the site picks from the featured projects.
+ * (small, medium, large), its lines and the whole row save at once.
+ * Below it, the header and the moving band of words (settings cards). With no photos chosen, the site picks from the featured projects.
  */
 export function HeroEditor() {
 	const [saved, setSaved] = useState<HeroState | null>(null);
 	const [slots, setSlots] = useState<(AdminPhoto | null)[]>([]);
 	const [textSize, setTextSize] = useState<HeroTextSize>("medium");
+	// Always HERO_HEADLINE_LINES entries while editing; empty ones are dropped on save.
+	const [headline, setHeadline] = useState<string[]>([]);
 	const [picking, setPicking] = useState<number | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [message, setMessage] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
@@ -104,6 +118,7 @@ export function HeroEditor() {
 		setSaved(h);
 		setSlots(Array.from({ length: h.max }, (_, i) => h.photos[i] ?? null));
 		setTextSize(h.textSize);
+		setHeadline(Array.from({ length: HERO_HEADLINE_LINES }, (_, i) => h.headline[i] ?? ""));
 	};
 
 	useEffect(() => {
@@ -115,7 +130,11 @@ export function HeroEditor() {
 	if (!saved) return message ? <p className="admin-message" data-kind="error">{message.text}</p> : <p className="admin-loading">Loading…</p>;
 
 	const ids = slots.flatMap((s) => (s ? [s.media.id] : []));
-	const dirty = textSize !== saved.textSize || JSON.stringify(ids) !== JSON.stringify(saved.photos.map((p) => p.media.id));
+	const lines = headline.map((l) => l.trim()).filter(Boolean);
+	const dirty =
+		textSize !== saved.textSize ||
+		JSON.stringify(lines) !== JSON.stringify(saved.headline) ||
+		JSON.stringify(ids) !== JSON.stringify(saved.photos.map((p) => p.media.id));
 	const setSlot = (i: number, p: AdminPhoto | null) => {
 		setMessage(null);
 		setSlots((s) => s.map((x, j) => (j === i ? p : x)));
@@ -133,7 +152,7 @@ export function HeroEditor() {
 		setBusy(true);
 		setMessage(null);
 		try {
-			fill(await api<HeroState>("/hero", { method: "PUT", body: { ids, textSize } }).then((r) => ({ ...r, max: saved.max })));
+			fill(await api<HeroState>("/hero", { method: "PUT", body: { ids, textSize, headline: lines } }).then((r) => ({ ...r, max: saved.max })));
 			setMessage({ kind: "ok", text: "Saved. The home page updates on its next visit." });
 		} catch (err) {
 			setMessage({ kind: "error", text: err instanceof Error ? err.message : "Couldn't save the hero." });
@@ -145,7 +164,7 @@ export function HeroEditor() {
 	return (
 		<div className="admin-settings">
 			<div className="admin-editor-head">
-				<h1>Home hero</h1>
+				<h1>Home page</h1>
 				<p className="admin-hint">
 					The {saved.max} photos at the very top of the home page, left to right, with the headline over them. On phones they take turns, one at a time. Darker,
 					moodier photos work best so the white headline reads clearly.
@@ -153,6 +172,25 @@ export function HeroEditor() {
 			</div>
 
 			<section className="admin-panel">
+				<div className="admin-grid-2">
+					{headline.map((line, i) => (
+						<label key={i} className="admin-field">
+							<span>{i === 0 ? "Headline, first line (ivory)" : "Headline, second line (white)"}</span>
+							<input
+								type="text"
+								value={line}
+								maxLength={40}
+								placeholder={i === 0 ? "Timeless visuals for" : "Optional"}
+								onChange={(e) => {
+									setMessage(null);
+									setHeadline((h) => h.map((x, j) => (j === i ? e.target.value : x)));
+								}}
+							/>
+						</label>
+					))}
+				</div>
+				<p className="admin-hint">Keep each line short: a long line wraps onto two on smaller screens.</p>
+
 				<div className="admin-hero-size">
 					<span id="hero-size-label">Headline size</span>
 					<div className="admin-segmented" role="radiogroup" aria-labelledby="hero-size-label">
@@ -174,7 +212,7 @@ export function HeroEditor() {
 					</div>
 				</div>
 
-				<HeroPreview slots={slots} textSize={textSize} onChoose={setPicking} />
+				<HeroPreview slots={slots} headline={lines.length > 0 ? lines : saved.headline} textSize={textSize} onChoose={setPicking} />
 
 				<ol className="admin-hero-controls">
 					{slots.map((p, i) => (
@@ -220,7 +258,7 @@ export function HeroEditor() {
 				)}
 
 				<div className="admin-row">
-					<button type="button" className="admin-btn admin-btn-primary" disabled={busy || !dirty} onClick={() => void onSave()}>
+					<button type="button" className="admin-btn admin-btn-primary" disabled={busy || !dirty || lines.length === 0} onClick={() => void onSave()}>
 						{busy ? "Saving…" : "Save hero"}
 					</button>
 					{dirty && !busy && (
@@ -235,6 +273,8 @@ export function HeroEditor() {
 					)}
 				</div>
 			</section>
+
+			<HomeTextCards />
 
 			<PhotoPicker
 				open={picking !== null}

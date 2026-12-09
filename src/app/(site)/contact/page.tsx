@@ -1,59 +1,114 @@
 import type { Metadata } from "next";
 import { ContactForm } from "@/components/ContactForm";
+import { BrushText } from "@/components/home/BrushText";
+import { MediaImage } from "@/components/MediaImage";
+import { SocialLinks } from "@/components/SocialIcon";
 import { getSettings } from "@/lib/data";
-import { whatsappUrl } from "@/lib/site-config";
+import { CONTACT_COPY, aboutPhoto, whatsappUrl } from "@/lib/site-config";
 
 export const metadata: Metadata = {
 	title: "Contact",
 	description: "Book a call, message on WhatsApp, or send an enquiry.",
 };
 
+interface Way {
+	id?: string;
+	title: string;
+	text: string;
+	href: string;
+	external: boolean;
+	cursor: string;
+}
+
+/**
+ * Contact: a headline beside the ways to reach Mridul (call, WhatsApp, email:
+ * large numbered rows, each shown only when set in the admin), then the
+ * enquiry form beside his photo and what happens next. No data beyond the
+ * layout's settings.
+ */
 export default async function ContactPage() {
 	const settings = await getSettings();
 	const wa = whatsappUrl(settings.whatsapp);
+	const photo = aboutPhoto(settings.aboutPhoto);
+
+	const ways: Way[] = [
+		...(settings.calendlyUrl
+			? [{ id: "book", title: "Book a call", text: "A free 20-minute video call about your idea, dates and budget.", href: settings.calendlyUrl, external: true, cursor: "Book" }]
+			: []),
+		...(wa ? [{ title: "WhatsApp", text: "Quick question? Fastest for dates and availability.", href: wa, external: true, cursor: "Chat" }] : []),
+		...(settings.contactEmail
+			? [{ title: "Email", text: settings.contactEmail, href: `mailto:${settings.contactEmail}`, external: false, cursor: "Write" }]
+			: []),
+		{ id: "enquire", title: "Send an enquiry", text: "Tell me about your day with the form below.", href: "#enquiry", external: false, cursor: "Below" },
+	];
+
 	return (
-		<div className="page-column contact">
-			<h1 className="page-title">Contact</h1>
-			<p className="contact__lede">
-				Planning a shoot, a film, or something in between? Pick whichever is easiest. I usually reply within a day.
-			</p>
+		<div className="contact">
+			<section className="contact-hero">
+				<div className="contact-hero__text">
+					<p className="home-kicker">Contact</p>
+					<h1 className="home-headline contact-hero__heading">
+						<BrushText text={CONTACT_COPY.heading} />
+					</h1>
+					<p className="contact-hero__lede">{CONTACT_COPY.lede}</p>
+					<p className="contact-hero__status">
+						<span className="contact-hero__dot" aria-hidden="true" />
+						{CONTACT_COPY.reply}
+					</p>
+					<SocialLinks socials={settings.socials} className="contact-hero__socials" size={20} />
+				</div>
 
-			<div className="contact__options">
-				{settings.contactEmail && (
-					<section className="contact__card">
-						<h2>Email me</h2>
-						<a className="btn btn--dark" href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a>
-					</section>
-				)}
-				{settings.calendlyUrl && (
-					<section id="book" className="contact__card">
-						<h2>Book a call with me</h2>
-						<p>A free 20-minute video call to talk through your idea, dates and budget.</p>
-						<a className="btn btn--dark" href={settings.calendlyUrl} target="_blank" rel="noopener noreferrer">
-							Choose a time
-						</a>
-					</section>
-				)}
-				{wa && (
-					<section className="contact__card">
-						<h2>Message me on WhatsApp</h2>
-						<p>Quick question? Reach me directly. Fastest for dates and availability.</p>
-						<a className="btn btn--whatsapp" href={wa} target="_blank" rel="noopener noreferrer">
-							<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-								<path
-									fill="currentColor"
-									d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.3-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5a1 1 0 0 0-.7.3 3 3 0 0 0-.9 2.2 5.2 5.2 0 0 0 1.1 2.7 11.8 11.8 0 0 0 4.5 4c1.7.7 2.4.8 3.2.7.5-.1 1.5-.6 1.8-1.2.2-.6.2-1.1.1-1.2l-.5-.2z"
-								/>
-							</svg>
-							Chat on WhatsApp
-						</a>
-					</section>
-				)}
-			</div>
+				<ol className="contact-ways">
+					{ways.map((w, i) => (
+						<li key={w.title} id={w.id} className="contact-ways__item">
+							<a
+								className="contact-way"
+								href={w.href}
+								data-cursor={w.cursor}
+								{...(w.external && { target: "_blank", rel: "noopener noreferrer" })}
+							>
+								<span className="contact-way__num" aria-hidden="true">
+									{String(i + 1).padStart(2, "0")}
+								</span>
+								<span className="contact-way__body">
+									<span className="contact-way__title">{w.title}</span>
+									<span className="contact-way__text">{w.text}</span>
+								</span>
+								<span className="contact-way__arrow" aria-hidden="true">
+									{w.href.startsWith("#") ? "↓" : "↗"}
+								</span>
+							</a>
+						</li>
+					))}
+				</ol>
+			</section>
 
-			<section className="contact__form-wrap" aria-labelledby="enquiry-heading">
-				<h2 id="enquiry-heading">Send an enquiry</h2>
-				<ContactForm />
+			<section id="enquiry" className="contact-enquiry" aria-labelledby="enquiry-heading">
+				<div className="contact-enquiry__side">
+					<figure className="contact-print">
+						<div className="contact-print__photo" style={{ "--focus": photo.focus } as React.CSSProperties}>
+							<MediaImage media={photo.media} sizes="(min-width: 1000px) 320px, 60vw" className="contact-print__img" />
+						</div>
+						<figcaption>{settings.siteName}</figcaption>
+					</figure>
+					<div>
+						<h2 id="enquiry-heading" className="about-section-title contact-enquiry__heading">
+							<BrushText text={CONTACT_COPY.formHeading} />
+						</h2>
+						<ol className="contact-next">
+							{CONTACT_COPY.steps.map((s, i) => (
+								<li key={s.title}>
+									<span className="contact-next__num">{String(i + 1).padStart(2, "0")}</span>
+									<strong>{s.title}</strong>
+									<p>{s.text}</p>
+								</li>
+							))}
+						</ol>
+					</div>
+				</div>
+				<div className="contact-enquiry__card">
+					<ContactForm />
+				</div>
 			</section>
 		</div>
 	);

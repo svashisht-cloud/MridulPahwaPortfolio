@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { HEADER_CONDENSE_AT } from "@/lib/scroll-config";
-import { SITE_NAME, SITE_TAGLINE } from "@/lib/site-config";
 import type { MenuCategory, Settings } from "@/lib/types";
 import { SearchOverlay } from "./SearchOverlay";
 import { SiteMenu } from "./SiteMenu";
@@ -71,8 +70,8 @@ export function SiteHeader({ settings, menuCategories }: { settings: Settings; m
 					<SocialLinks socials={settings.socials} className="site-header__socials" />
 
 					<Link href="/" className="site-header__brand">
-						<span className="site-header__logo">{SITE_NAME}</span>
-						<span className="site-header__tagline">{SITE_TAGLINE}</span>
+						<span className="site-header__logo">{settings.siteName}</span>
+						{settings.tagline && <span className="site-header__tagline">{settings.tagline}</span>}
 					</Link>
 
 					<div className="site-header__actions">

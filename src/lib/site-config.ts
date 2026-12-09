@@ -5,15 +5,16 @@
  */
 import type { AboutPhoto, ImageMedia, Settings } from "./types";
 
+/** The default name: the header and footer show the `site_name` setting; page titles and the admin use this. */
 export const SITE_NAME = "Mridul Pahwa";
 
-/** Under the name in the header. */
 /**
  * The public address, for absolute links in share previews (og:image).
  * `NEXT_PUBLIC_SITE_URL` at build time wins.
  */
 export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || "https://mridulpahwa.com";
 
+/** The default line under the name in the header (the `site_tagline` setting wins). */
 export const SITE_TAGLINE = "Event & Wedding Photographer";
 
 /** Site menu, in order. The menu lists the portfolio categories under "/portfolios". */
@@ -26,7 +27,7 @@ export const NAV = [
 	{ href: "/contact", label: "Contact" },
 ] as const;
 
-/** Home hero headline, one entry per line; the first line is in the accent colour. Placeholder copy. */
+/** The default home hero headline (the `hero_headline` setting wins), one entry per line; the first line is in the accent colour. */
 export const HERO_HEADLINE = ["Timeless visuals for", "extraordinary moments."] as const;
 
 
@@ -100,6 +101,19 @@ export function aboutPhoto(chosen: AboutPhoto | null): { media: ImageMedia; focu
 		focus: `${chosen.focusX}% ${chosen.focusY}%`,
 	};
 }
+
+/** Contact page copy (placeholder). `*word*` is the brushed word. */
+export const CONTACT_COPY = {
+	heading: "Let's make something *beautiful*",
+	lede: "Planning a wedding, an event or a shoot? Pick whichever way is easiest, or tell me about it below.",
+	reply: "Usually replies within a day",
+	formHeading: "Tell me about your *day*",
+	steps: [
+		{ title: "I read every message", text: "Each enquiry comes straight to me, and I reply within a day." },
+		{ title: "We talk it through", text: "A short call about your dates, places and the moments that matter most." },
+		{ title: "Your quote, tailored", text: "A clear proposal shaped around your day. No surprises later." },
+	],
+} as const;
 
 /** wa.me link for the WhatsApp setting, or null when no number is set. */
 export function whatsappUrl(whatsapp: Settings["whatsapp"], message: string = whatsapp.message): string | null {

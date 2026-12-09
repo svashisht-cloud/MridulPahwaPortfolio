@@ -235,9 +235,39 @@ describe("parseSettings", () => {
 			trusted: { heading: "Trusted by", items: [] },
 			googleReviewUrl: "",
 			aboutPhoto: null,
+			siteName: "Mridul Pahwa",
+			tagline: "Event & Wedding Photographer",
+			heroHeadline: ["Timeless visuals for", "extraordinary moments."],
+			strip: null,
 		});
 		expect(parseSettings([{ key: "cursor", value: '"laser"' }]).cursor).toBe("viewfinder");
 		expect(parseSettings([{ key: "hero_text", value: '"huge"' }]).heroText).toBe("medium");
+	});
+
+	it("reads the header, hero headline and band words", () => {
+		const s = parseSettings([
+			{ key: "site_name", value: '"  Studio M "' },
+			{ key: "site_tagline", value: '""' },
+			{ key: "hero_headline", value: '["One", " ", "Two", "Three"]' },
+			{ key: "services_strip", value: '[{"text":"Weddings","serviceId":"weddings"},{"text":" "},{"text":"Films","serviceId":"Bad Id"},"x"]' },
+		]);
+		expect(s.siteName).toBe("Studio M");
+		expect(s.tagline).toBe("");
+		expect(s.heroHeadline).toEqual(["One", "Two"]);
+		expect(s.strip).toEqual([
+			{ text: "Weddings", serviceId: "weddings" },
+			{ text: "Films", serviceId: null },
+		]);
+		// Empty or malformed: the defaults (and an empty band list stays empty: the band is hidden).
+		const d = parseSettings([
+			{ key: "site_name", value: '" "' },
+			{ key: "hero_headline", value: '[]' },
+			{ key: "services_strip", value: '[]' },
+		]);
+		expect(d.siteName).toBe(DEFAULT_SETTINGS.siteName);
+		expect(d.heroHeadline).toEqual(DEFAULT_SETTINGS.heroHeadline);
+		expect(d.strip).toEqual([]);
+		expect(parseSettings([{ key: "services_strip", value: "null" }]).strip).toBeNull();
 	});
 
 	it("falls back to defaults for missing, malformed or wrongly typed values", () => {

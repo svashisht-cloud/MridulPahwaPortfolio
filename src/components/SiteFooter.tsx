@@ -1,5 +1,5 @@
 import { SignatureName } from "@/components/fx/SignatureName";
-import { SITE_NAME, whatsappUrl } from "@/lib/site-config";
+import { whatsappUrl } from "@/lib/site-config";
 import type { Settings } from "@/lib/types";
 
 const FOOTER_HEADLINE = "Let's create together.";
@@ -48,7 +48,7 @@ export function SiteFooter({ settings }: { settings: Settings }) {
 				<div className="site-footer__bar">
 					<p className="site-footer__copy">
 						<span>
-							© {new Date().getFullYear()} {SITE_NAME}
+							© {new Date().getFullYear()} {settings.siteName}
 						</span>
 						{/* For the site owner; Cloudflare Access asks for the login. */}
 						<a href="/admin" className="site-footer__studio">
@@ -85,7 +85,7 @@ export function SiteFooter({ settings }: { settings: Settings }) {
 						fill="url(#sig-fade)"
 						style={{ fontFamily: "var(--font-raleway), sans-serif", fontWeight: 300, fontSize: 158 }}
 					>
-						<SignatureName name={SITE_NAME.toUpperCase()} />
+						<SignatureName name={settings.siteName.toUpperCase()} />
 					</text>
 				</svg>
 			</div>

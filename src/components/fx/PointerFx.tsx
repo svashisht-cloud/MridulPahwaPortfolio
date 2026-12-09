@@ -15,9 +15,19 @@ const TRAIL = 0.2;
 
 const pad = (n: number) => String(Math.max(0, Math.round(n))).padStart(4, "0");
 
+/** An element's text without its `aria-hidden` parts (RollText and SplitLetters keep decorative copies there). */
+function visibleText(el: Element): string {
+	let out = "";
+	for (const n of el.childNodes) {
+		if (n.nodeType === Node.TEXT_NODE) out += n.textContent;
+		else if (n instanceof Element && n.getAttribute("aria-hidden") !== "true") out += visibleText(n);
+	}
+	return out;
+}
+
 /** What the readout says over a link: its aria-label, else its text, in one short line. */
 function linkName(el: Element): string {
-	const text = (el.getAttribute("aria-label") || el.textContent || "").replace(/\s+/g, " ").trim();
+	const text = (el.getAttribute("aria-label") || visibleText(el)).replace(/\s+/g, " ").trim();
 	return text.length > MAX_LABEL ? `${text.slice(0, MAX_LABEL - 1)}…` : text;
 }
 

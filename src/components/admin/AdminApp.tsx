@@ -85,7 +85,7 @@ export function AdminApp() {
 							Services
 						</button>
 						<button type="button" aria-current={view === "hero" ? "page" : undefined} onClick={() => navigate("/admin?view=hero")}>
-							Home hero
+							Home page
 						</button>
 						<button type="button" aria-current={view === "reviews" ? "page" : undefined} onClick={() => navigate("/admin?view=reviews")}>
 							Reviews

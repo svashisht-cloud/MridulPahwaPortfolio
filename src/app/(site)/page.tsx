@@ -11,7 +11,7 @@ import { StackHeights } from "@/components/home/StackHeights";
 import { StackSnap } from "@/components/home/StackSnap";
 import { STACK_SCRIPT, StackSection } from "@/components/home/StackSection";
 import { getHome, getSettings } from "@/lib/data";
-import { serviceLinks } from "@/lib/services";
+import { stripLinks } from "@/lib/services";
 
 /**
  * Home, as a pitch: hero, then "what I do" (with the services marquee on
@@ -24,14 +24,15 @@ export default async function HomePage() {
 	const [{ slides, hero, strip, reviews }, settings] = await Promise.all([getHome(), getSettings()]);
 	// Layers are numbered in page order (their scroll timelines depend on it).
 	let n = 0;
-	const marquee = <Marquee id="what-i-shoot" items={serviceLinks(settings.services)} label="What I shoot" />;
+	const words = stripLinks(settings.strip, settings.services);
+	const marquee = words.length > 0 && <Marquee id="what-i-shoot" items={words} label="What I shoot" />;
 
 	return (
 		<div className="stack">
 			<StackHeights />
 			<StackSnap />
 			<StackSection index={++n} tone="hero">
-				<HomeHero panels={hero} textSize={settings.heroText} />
+				<HomeHero panels={hero} headline={settings.heroHeadline} textSize={settings.heroText} />
 			</StackSection>
 			<StackSection index={++n} tone="paper" aria-label="What I do" id="what-i-do">
 				<HomeIntro />

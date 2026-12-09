@@ -3,7 +3,7 @@
  * early) and the API (the real check). Unknown fields are ignored.
  */
 import { parseAboutPhoto } from "../data/mappers";
-import { CURSOR_STYLES, isHeroTextSize, type CursorStyle, type Credit, type MediaLayout, type ProjectStatus, type Settings } from "../types";
+import { CURSOR_STYLES, HERO_HEADLINE_LINES, isHeroTextSize, type CursorStyle, type Credit, type MediaLayout, type ProjectStatus, type Settings } from "../types";
 
 export type Errors = Record<string, string>;
 
@@ -272,10 +272,28 @@ export const SETTINGS_LIMITS = {
 	facts: 4,
 	steps: 4,
 	trusted: 16,
+	strip: 20,
 } as const;
 
 export type SettingsPatch = Partial<
-	Pick<Settings, "whatsapp" | "calendlyUrl" | "contactEmail" | "socials" | "services" | "about" | "cursor" | "heroText" | "trusted" | "googleReviewUrl" | "aboutPhoto">
+	Pick<
+		Settings,
+		| "whatsapp"
+		| "calendlyUrl"
+		| "contactEmail"
+		| "socials"
+		| "services"
+		| "about"
+		| "cursor"
+		| "heroText"
+		| "trusted"
+		| "googleReviewUrl"
+		| "aboutPhoto"
+		| "siteName"
+		| "tagline"
+		| "heroHeadline"
+		| "strip"
+	>
 >;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -300,8 +318,7 @@ function lines(v: unknown, maxLines: number, maxLen: number): string[] {
 }
 
 /**
- * The fields present in `raw` (any of whatsapp, calendlyUrl, contactEmail,
- * socials, services, about), cleaned. An empty contact value hides it on the
+ * The fields present in `raw` (any key of SettingsPatch), cleaned. An empty contact value hides it on the
  * site. `errors` is keyed by field path, e.g. `socials.2.url`.
  */
 export function parseSettingsPatch(raw: unknown): { data: SettingsPatch; errors: Errors } {
@@ -455,6 +472,37 @@ export function parseSettingsPatch(raw: unknown): { data: SettingsPatch; errors:
 	if (raw.heroText !== undefined) {
 		if (isHeroTextSize(raw.heroText)) data.heroText = raw.heroText;
 		else errors.heroText = "Pick small, medium or large.";
+	}
+
+	if (raw.siteName !== undefined) {
+		const name = plain(raw.siteName, 40) ?? "";
+		if (!name) errors.siteName = "Add the name shown in the header.";
+		data.siteName = name;
+	}
+
+	if (raw.tagline !== undefined) data.tagline = plain(raw.tagline, 60) ?? "";
+
+	if (raw.heroHeadline !== undefined) {
+		const list = Array.isArray(raw.heroHeadline) ? raw.heroHeadline : [];
+		if (list.length > HERO_HEADLINE_LINES) errors.heroHeadline = `At most ${HERO_HEADLINE_LINES} lines.`;
+		const headline = lines(list, HERO_HEADLINE_LINES, 40);
+		if (headline.length === 0) errors.heroHeadline = "Write at least one line for the headline.";
+		data.heroHeadline = headline;
+	}
+
+	if (raw.strip !== undefined) {
+		if (raw.strip === null) data.strip = null;
+		else if (!Array.isArray(raw.strip)) errors.strip = "Invalid list.";
+		else if (raw.strip.length > SETTINGS_LIMITS.strip) errors.strip = `At most ${SETTINGS_LIMITS.strip} words.`;
+		else {
+			data.strip = raw.strip.map((e, i) => {
+				const o = isObject(e) ? e : {};
+				const text = plain(o.text, 40) ?? "";
+				if (!text) errors[`strip.${i}.text`] = "Type a word or short phrase.";
+				const serviceId = typeof o.serviceId === "string" && SLUG_RE.test(o.serviceId) ? o.serviceId : null;
+				return { text, serviceId };
+			});
+		}
 	}
 
 	return { data, errors };
