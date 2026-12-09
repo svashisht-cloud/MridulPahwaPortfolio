@@ -1,6 +1,7 @@
 /** Contact-form validation, shared by the form (client) and /api/contact (Worker). */
 
-export const CONTACT_LIMITS = { name: 100, email: 254, phone: 30, message: 5000, minMessage: 10 } as const;
+/** `minFillMs`: a form sent sooner than this after the page loaded is treated as a bot. */
+export const CONTACT_LIMITS = { name: 100, email: 254, phone: 30, message: 5000, minMessage: 10, minFillMs: 3000 } as const;
 
 export const SHOOT_TYPES = ["Wedding", "Portrait", "Commercial", "Event", "Video", "Other"] as const;
 
@@ -12,9 +13,11 @@ export interface ContactInput {
 	message: string;
 	/** Honeypot: real people leave it empty. */
 	website: string;
+	/** When the form appeared (ms since epoch), for the fill-time check; null if not sent. */
+	startedAt: number | null;
 }
 
-export type ContactErrors = Partial<Record<keyof ContactInput, string>>;
+export type ContactErrors = Partial<Record<Exclude<keyof ContactInput, "startedAt">, string>>;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -29,6 +32,7 @@ export function parseContact(raw: unknown): { data: ContactInput; errors: Contac
 		shootType: str(o.shootType),
 		message: str(o.message),
 		website: str(o.website),
+		startedAt: Number.isFinite(Number(o.startedAt)) && Number(o.startedAt) > 0 ? Number(o.startedAt) : null,
 	};
 	const errors: ContactErrors = {};
 	if (!data.name) errors.name = "Please tell me your name.";
@@ -42,6 +46,12 @@ export function parseContact(raw: unknown): { data: ContactInput; errors: Contac
 		errors.message = "A few more words about your project, please.";
 	else if (data.message.length > CONTACT_LIMITS.message) errors.message = "That message is too long.";
 	return { data, errors };
+}
+
+/** Honeypot filled, or sent faster than a person could type it. The caller fakes success. */
+export function contactLooksLikeBot(d: ContactInput, now = Date.now()): boolean {
+	if (d.website) return true;
+	return d.startedAt !== null && now - d.startedAt < CONTACT_LIMITS.minFillMs;
 }
 
 /** Plain-text email body (no HTML, so nothing from the visitor is ever rendered as markup). */

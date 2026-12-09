@@ -1,22 +1,98 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CONTACT_LIMITS, SHOOT_TYPES, parseContact, type ContactErrors } from "@/lib/contact";
 
 type Status = "idle" | "sending" | "sent" | "error";
+
+/** Cloudflare Turnstile's browser API (loaded from challenges.cloudflare.com; no npm package). */
+interface Turnstile {
+	render(el: HTMLElement, options: Record<string, unknown>): string;
+	reset(id?: string): void;
+	remove(id?: string): void;
+}
+declare global {
+	interface Window {
+		turnstile?: Turnstile;
+	}
+}
+
+const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+/** Loads the Turnstile script once per page, however many times the form mounts. */
+let turnstileScript: Promise<Turnstile> | null = null;
+function loadTurnstile(): Promise<Turnstile> {
+	if (window.turnstile) return Promise.resolve(window.turnstile);
+	turnstileScript ??= new Promise<Turnstile>((resolve, reject) => {
+		const script = document.createElement("script");
+		script.src = TURNSTILE_SRC;
+		script.async = true;
+		script.onload = () => (window.turnstile ? resolve(window.turnstile) : reject(new Error("turnstile missing")));
+		script.onerror = () => {
+			turnstileScript = null;
+			reject(new Error("turnstile failed to load"));
+		};
+		document.head.appendChild(script);
+	});
+	return turnstileScript;
+}
 
 export function ContactForm() {
 	const [status, setStatus] = useState<Status>("idle");
 	const [errors, setErrors] = useState<ContactErrors>({});
 	const [serverError, setServerError] = useState("");
 	const [available, setAvailable] = useState<boolean | null>(null);
+	const [siteKey, setSiteKey] = useState("");
+	const [token, setToken] = useState("");
+	const [widgetError, setWidgetError] = useState(false);
+	const widgetEl = useRef<HTMLDivElement>(null);
+	const widgetId = useRef<string | null>(null);
+	const startedAt = useRef(0);
+
 	useEffect(() => {
 		const controller = new AbortController();
 		fetch("/api/contact", { signal: controller.signal, cache: "no-store" })
-			.then(async (res) => setAvailable(res.ok && ((await res.json()) as { available?: unknown }).available === true))
+			.then(async (res) => {
+				const body = res.ok ? ((await res.json()) as { available?: unknown; turnstileSiteKey?: unknown }) : {};
+				const key = typeof body.turnstileSiteKey === "string" ? body.turnstileSiteKey : "";
+				setSiteKey(key);
+				setAvailable(body.available === true && key !== "");
+			})
 			.catch(() => { if (!controller.signal.aborted) setAvailable(false); });
 		return () => controller.abort();
 	}, []);
+
+	// The form is on screen: note the time (fill-time check) and draw the Turnstile widget.
+	const showForm = available === true && status !== "sent";
+	useEffect(() => {
+		if (!showForm || !siteKey) return;
+		startedAt.current = Date.now();
+		let cancelled = false;
+		loadTurnstile()
+			.then((ts) => {
+				if (cancelled || !widgetEl.current || widgetId.current) return;
+				widgetId.current = ts.render(widgetEl.current, {
+					sitekey: siteKey,
+					action: "contact",
+					theme: document.documentElement.dataset.theme === "dark" ? "dark" : "light",
+					callback: (t: string) => { setToken(t); setWidgetError(false); },
+					"expired-callback": () => setToken(""),
+					"error-callback": () => { setToken(""); setWidgetError(true); },
+				});
+			})
+			.catch(() => { if (!cancelled) setWidgetError(true); });
+		return () => {
+			cancelled = true;
+			if (widgetId.current) window.turnstile?.remove(widgetId.current);
+			widgetId.current = null;
+		};
+	}, [showForm, siteKey]);
+
+	/** Tokens work once: get a fresh one after any failed send. */
+	function resetTurnstile() {
+		setToken("");
+		if (widgetId.current) window.turnstile?.reset(widgetId.current);
+	}
 
 	async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
 		e.preventDefault();
@@ -30,13 +106,17 @@ export function ContactForm() {
 			(form.elements.namedItem(firstBad) as HTMLElement | null)?.focus();
 			return;
 		}
+		if (!token) {
+			setServerError("Please wait a moment while we check you're not a bot, then send again.");
+			return;
+		}
 		setStatus("sending");
 		setServerError("");
 		try {
 			const res = await fetch("/api/contact", {
 				method: "POST",
 				headers: { "content-type": "application/json" },
-				body: JSON.stringify(raw),
+				body: JSON.stringify({ ...raw, startedAt: startedAt.current, turnstileToken: token }),
 			});
 			const body = (await res.json().catch(() => ({}))) as { ok?: boolean; errors?: ContactErrors; error?: string };
 			// Only the server's own "ok" counts: a login page or proxy can answer 200 too.
@@ -48,9 +128,11 @@ export function ContactForm() {
 			if (body.errors) setErrors(body.errors);
 			setServerError(body.error ?? "Something went wrong. Please try WhatsApp or email instead.");
 			setStatus("error");
+			resetTurnstile();
 		} catch {
 			setServerError("Couldn't reach the server. Please check your connection, or use WhatsApp.");
 			setStatus("error");
+			resetTurnstile();
 		}
 	}
 
@@ -120,6 +202,13 @@ export function ContactForm() {
 					<input id="cf-website" name="website" type="text" tabIndex={-1} autoComplete="off" />
 				</label>
 			</div>
+			{/* Cloudflare Turnstile: usually invisible work, sometimes a checkbox. */}
+			<div ref={widgetEl} className="contact-form__turnstile" />
+			{widgetError && (
+				<p className="contact-form__err" role="alert">
+					The spam check couldn&apos;t load. Please reload the page, or use WhatsApp or email.
+				</p>
+			)}
 			{serverError && (
 				<p className="contact-form__err" role="alert">
 					{serverError}
