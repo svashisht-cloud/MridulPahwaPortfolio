@@ -158,7 +158,18 @@ describe("parseSettingsPatch: trusted and Google link", () => {
 			caption: "  Showreel  ",
 			sound: true,
 		};
-		expect(parseSettingsPatch({ homeVideo: v }).data.homeVideo).toEqual({ ...v, video: { ...v.video, duration: 18.4 }, caption: "Showreel", enabled: true });
+		expect(parseSettingsPatch({ homeVideo: v }).data.homeVideo).toEqual({
+			...v,
+			video: { ...v.video, duration: 18.4 },
+			caption: "Showreel",
+			heading: "",
+			text: "",
+			enabled: true,
+		});
+		expect(parseSettingsPatch({ homeVideo: { ...v, heading: " Train with a *beat* ", text: "x".repeat(300) } }).data.homeVideo).toMatchObject({
+			heading: "Train with a *beat*",
+			text: "x".repeat(200),
+		});
 		expect(parseSettingsPatch({ homeVideo: null }).data).toEqual({ homeVideo: null });
 		expect(parseSettingsPatch({ homeVideo: { ...v, video: { ...v.video, duration: 45 } } }).errors.homeVideo).toMatch(/10 to 30/);
 		expect(parseSettingsPatch({ homeVideo: { ...v, video: { ...v.video, r2Key: "photos/p1/x.mp4" } } }).errors.homeVideo).toBeTruthy();

@@ -885,18 +885,54 @@ body {
 	pointer-events: none;
 	background: linear-gradient(rgb(0 0 0 / 0) 60%, rgb(0 0 0 / 0.45));
 }
-.home-video__caption {
+/* The words: bottom-left, over a gradient that darkens that corner (any video). */
+.home-video__copy {
 	position: absolute;
 	left: clamp(20px, 4vw, 56px);
+	right: clamp(20px, 4vw, 56px);
 	bottom: clamp(76px, 7vw, 96px); /* clear of the Edit pill and back-to-top */
-	max-width: calc(100% - 200px);
+	display: grid;
+	gap: clamp(10px, 1.2vw, 16px);
+	max-width: 900px;
+	text-shadow: 0 2px 24px rgb(0 0 0 / 0.45);
+}
+.home-video:has(.home-video__copy[data-has-text]) .home-video__scrim {
+	background:
+		radial-gradient(ellipse 90% 70% at 0% 100%, rgb(0 0 0 / 0.7), transparent 70%),
+		linear-gradient(rgb(0 0 0 / 0) 45%, rgb(0 0 0 / 0.55));
+}
+.home-video__caption {
 	font-family: var(--font-mono), ui-monospace, monospace;
 	font-weight: 700;
 	font-size: clamp(12px, 1.05vw, 15px);
 	letter-spacing: 0.24em;
 	text-transform: uppercase;
 	color: var(--accent-on-dark);
-	text-shadow: 0 1px 12px rgb(0 0 0 / 0.4);
+}
+.home-video__heading {
+	font-family: var(--font-display), var(--font-raleway), sans-serif;
+	font-weight: 800;
+	font-size: clamp(36px, 6vw, 104px);
+	line-height: 0.95;
+	letter-spacing: -0.02em;
+	text-transform: uppercase;
+	text-wrap: balance;
+}
+.home-video__heading .brush {
+	color: var(--brush);
+}
+.home-video__text {
+	max-width: 46ch;
+	font-size: clamp(16px, 1.3vw, 20px);
+	line-height: 1.6;
+	color: rgb(255 255 255 / 0.88);
+	text-wrap: pretty;
+}
+/* Phones: the text needs the width, so the controls sit above the bottom edge instead. */
+@media (max-width: 600px) {
+	.home-video__copy {
+		bottom: 130px;
+	}
 }
 .home-video__controls {
 	position: absolute;
