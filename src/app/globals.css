@@ -1795,6 +1795,10 @@ body {
 	height: 1px;
 	overflow: hidden;
 }
+/* Turnstile's widget is 65px tall; reserve it so the form doesn't jump. */
+.contact-form__turnstile {
+	min-height: 65px;
+}
 .contact-form__done {
 	text-align: center;
 	padding: 40px 0;

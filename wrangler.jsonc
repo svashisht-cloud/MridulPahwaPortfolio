@@ -81,18 +81,47 @@
 	"workers_dev": false,
 	"preview_urls": false,
 	/**
-	 * Contact form -> email via Cloudflare Email Routing. The destination must be a
-	 * verified Email Routing address and the sender must be on the site's zone.
-	 * Set the addresses once the sending domain and destination are verified.
+	 * Enquiry and new-review emails, via Cloudflare Email Sending (not Email Routing:
+	 * the domain's mail stays with GoDaddy, so its MX/SPF/DMARC records are untouched).
+	 * mridulpahwa.com is onboarded under Email Service > Email Sending, which adds its
+	 * own records on cf-bounce.mridulpahwa.com. On the Workers Free plan Email Sending
+	 * delivers only to verified destination addresses, so info@ must be verified there.
+	 * `destination_address` locks the binding to that one inbox: nothing else can be
+	 * mailed, whatever the code does.
 	 */
 	"send_email": [
 		{
-			"name": "SEND_EMAIL"
+			"name": "SEND_EMAIL",
+			"destination_address": "info@mridulpahwa.com"
+		}
+	],
+	/**
+	 * Rate limits for POST /api/contact (approximate, per Cloudflare location; period
+	 * is 10 or 60 seconds). namespace_id is any integer unique within the account.
+	 */
+	"ratelimits": [
+		{
+			"name": "CONTACT_IP_LIMIT",
+			"namespace_id": "1001",
+			"simple": { "limit": 3, "period": 60 }
+		},
+		{
+			"name": "CONTACT_SITE_LIMIT",
+			"namespace_id": "1002",
+			"simple": { "limit": 10, "period": 60 }
 		}
 	],
 	"vars": {
-		"CONTACT_TO_EMAIL": "",
-		"CONTACT_FROM_EMAIL": "",
+		/** Enquiries go to the client's GoDaddy mailbox; must equal send_email's destination_address. */
+		"CONTACT_TO_EMAIL": "info@mridulpahwa.com",
+		/** Any address on the onboarded domain; no mailbox needed. The visitor is the Reply-To. */
+		"CONTACT_FROM_EMAIL": "enquiries@mridulpahwa.com",
+		/**
+		 * Turnstile (Cloudflare dashboard > Turnstile, widget for mridulpahwa.com). The site
+		 * key is public; the secret is a Worker secret: wrangler secret put TURNSTILE_SECRET_KEY.
+		 * Either missing = the enquiry form stays hidden.
+		 */
+		"TURNSTILE_SITE_KEY": "0x4AAAAAAGn93y3Fix8cDk_U",
 		/**
 		 * Cloudflare Access (admin login). From Zero Trust > Access > Applications:
 		 * the team domain (<team>.cloudflareaccess.com) and the application's AUD tag.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { contactEmailText, oneLine, parseContact } from "./contact";
+import { CONTACT_LIMITS, contactEmailText, contactLooksLikeBot, oneLine, parseContact } from "./contact";
 
-const valid = { name: "Asha", email: "asha@example.com", phone: "", shootType: "Wedding", message: "We are getting married in March.", website: "" };
+const valid = { name: "Asha", email: "asha@example.com", phone: "", shootType: "Wedding", message: "We are getting married in March.", website: "", startedAt: null };
 
 describe("parseContact", () => {
 	it("accepts a valid enquiry and trims fields", () => {
@@ -19,6 +19,22 @@ describe("parseContact", () => {
 	});
 	it("surfaces the honeypot value", () => {
 		expect(parseContact({ ...valid, website: "spam.biz" }).data.website).toBe("spam.biz");
+	});
+	it.each([[undefined, null], ["", null], ["abc", null], [-5, null], [1700000000000, 1700000000000], ["1700000000000", 1700000000000]])(
+		"reads startedAt %j as %j",
+		(raw, want) => expect(parseContact({ ...valid, startedAt: raw }).data.startedAt).toBe(want),
+	);
+});
+
+describe("contactLooksLikeBot", () => {
+	const now = 1_800_000_000_000;
+	const data = (patch: Record<string, unknown>) => parseContact({ ...valid, ...patch }).data;
+	it("flags a filled honeypot", () => expect(contactLooksLikeBot(data({ website: "x" }), now)).toBe(true));
+	it("flags a form sent faster than a person could", () =>
+		expect(contactLooksLikeBot(data({ startedAt: now - CONTACT_LIMITS.minFillMs + 1 }), now)).toBe(true));
+	it("lets a normal send through, and one without a start time", () => {
+		expect(contactLooksLikeBot(data({ startedAt: now - CONTACT_LIMITS.minFillMs }), now)).toBe(false);
+		expect(contactLooksLikeBot(data({}), now)).toBe(false);
 	});
 });
 
