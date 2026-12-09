@@ -583,7 +583,7 @@ export async function adminSetSettings(db: Db, patch: SettingsPatch): Promise<vo
 	const rows = settingsToRows(patch);
 	if (rows.length === 0) return;
 	await db.batch([
-		...(patch.trusted !== undefined || patch.aboutPhoto !== undefined ? [queuePreviousSitePhotos(db)] : []),
+		...(patch.trusted !== undefined || patch.aboutPhoto !== undefined || patch.homeVideo !== undefined ? [queuePreviousSitePhotos(db)] : []),
 		...rows.map((r) =>
 			db.prepare(`INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value`).bind(r.key, r.value),
 		),

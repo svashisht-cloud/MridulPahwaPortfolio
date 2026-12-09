@@ -245,6 +245,7 @@ export const SAMPLE_SETTINGS: Settings = {
 	tagline: SITE_TAGLINE,
 	heroHeadline: [...HERO_HEADLINE],
 	strip: null,
+	homeVideo: null,
 };
 
 /**

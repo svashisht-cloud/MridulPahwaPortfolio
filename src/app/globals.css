@@ -853,6 +853,89 @@ body {
 	}
 }
 
+/* ---------- Home video (under the hero) ----------
+ * One screen of video over its still frame; the video fades in once it plays. */
+.home-video {
+	position: relative;
+	flex: 1 0 auto;
+	min-height: 100vh;
+	min-height: 100lvh;
+	overflow: clip; /* not hidden: inside the stack's scroll timelines */
+	background: #0b0a09;
+	color: #fff;
+}
+.home-video__poster,
+.home-video__video {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+.home-video__video {
+	opacity: 0;
+	transition: opacity 0.8s ease;
+}
+.home-video[data-ready] .home-video__video {
+	opacity: 1;
+}
+.home-video__scrim {
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	background: linear-gradient(rgb(0 0 0 / 0) 60%, rgb(0 0 0 / 0.45));
+}
+.home-video__caption {
+	position: absolute;
+	left: clamp(20px, 4vw, 56px);
+	bottom: clamp(76px, 7vw, 96px); /* clear of the Edit pill and back-to-top */
+	max-width: calc(100% - 200px);
+	font-family: var(--font-mono), ui-monospace, monospace;
+	font-weight: 700;
+	font-size: clamp(12px, 1.05vw, 15px);
+	letter-spacing: 0.24em;
+	text-transform: uppercase;
+	color: var(--accent-on-dark);
+	text-shadow: 0 1px 12px rgb(0 0 0 / 0.4);
+}
+.home-video__controls {
+	position: absolute;
+	right: clamp(20px, 4vw, 56px);
+	bottom: clamp(70px, 7vw, 90px);
+	display: flex;
+	gap: 10px;
+}
+.home-video__btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 16px;
+	border: 1px solid rgb(255 255 255 / 0.45);
+	border-radius: 999px;
+	background: rgb(0 0 0 / 0.3);
+	backdrop-filter: blur(6px);
+	color: #fff;
+	font-family: var(--font-mono), ui-monospace, monospace;
+	font-weight: 700;
+	font-size: 12px;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	cursor: pointer;
+	transition:
+		background 0.25s ease,
+		color 0.25s ease;
+}
+.home-video__btn:hover,
+.home-video__btn:focus-visible {
+	background: #fff;
+	color: #111;
+}
+@media (prefers-reduced-motion: reduce) {
+	.home-video__video {
+		transition: none;
+	}
+}
+
 /* ---------- Marquee band ---------- */
 .marquee {
 	position: relative;

@@ -9,6 +9,13 @@ import { checkFile, prepareImage } from "./resize";
 /** Uploaders with files still waiting or sending. The admin's tabs check it before leaving the page. */
 let activeUploaders = 0;
 export const uploadsInProgress = () => activeUploaders > 0;
+/** Other uploaders (the home video) count too: tab switches ask first while one runs. Returns the release. */
+export function holdUploads(): () => void {
+	activeUploaders++;
+	return () => {
+		activeUploaders--;
+	};
+}
 
 type Status = "queued" | "preparing" | "uploading" | "saving" | "done" | "error";
 

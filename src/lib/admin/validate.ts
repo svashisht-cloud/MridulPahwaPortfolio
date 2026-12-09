@@ -2,8 +2,8 @@
  * Admin input -> clean values. Pure and shared by the admin UI (to show errors
  * early) and the API (the real check). Unknown fields are ignored.
  */
-import { parseAboutPhoto } from "../data/mappers";
-import { CURSOR_STYLES, HERO_HEADLINE_LINES, isHeroTextSize, type CursorStyle, type Credit, type MediaLayout, type ProjectStatus, type Settings } from "../types";
+import { parseAboutPhoto, parseHomeVideo } from "../data/mappers";
+import { CURSOR_STYLES, HERO_HEADLINE_LINES, HOME_VIDEO_LIMITS, isHeroTextSize, type CursorStyle, type Credit, type MediaLayout, type ProjectStatus, type Settings } from "../types";
 
 export type Errors = Record<string, string>;
 
@@ -293,6 +293,7 @@ export type SettingsPatch = Partial<
 		| "tagline"
 		| "heroHeadline"
 		| "strip"
+		| "homeVideo"
 	>
 >;
 
@@ -488,6 +489,19 @@ export function parseSettingsPatch(raw: unknown): { data: SettingsPatch; errors:
 		const headline = lines(list, HERO_HEADLINE_LINES, 40);
 		if (headline.length === 0) errors.heroHeadline = "Write at least one line for the headline.";
 		data.heroHeadline = headline;
+	}
+
+	if (raw.homeVideo !== undefined) {
+		if (raw.homeVideo === null) data.homeVideo = null;
+		else {
+			// Never read a malformed value as "none": saving null queues the video for deletion.
+			const video = parseHomeVideo(raw.homeVideo);
+			const seconds = video?.video.duration ?? 0;
+			if (!video) errors.homeVideo = "The video didn't come through properly. Please reload and try again.";
+			else if (seconds < HOME_VIDEO_LIMITS.minSeconds - 0.5 || seconds > HOME_VIDEO_LIMITS.maxSeconds + 0.5)
+				errors.homeVideo = `The video must be ${HOME_VIDEO_LIMITS.minSeconds} to ${HOME_VIDEO_LIMITS.maxSeconds} seconds long.`;
+			else data.homeVideo = video;
+		}
 	}
 
 	if (raw.strip !== undefined) {

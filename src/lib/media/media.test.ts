@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { SAMPLE_PROJECTS } from "../sample-data";
 import { isServableKey, parseMediaPath, parseUploadKey, uploadKey } from "./keys";
-import { MEDIA_CACHE_CONTROL, serveMedia, type MediaObject, type MediaObjectHead, type MediaReader } from "./serve";
+import { MEDIA_CACHE_CONTROL, byteRange, serveMedia, type MediaObject, type MediaObjectHead, type MediaReader } from "./serve";
 import { MAX_ORIGINAL_BYTES, cleanFilename, handleUpload, parseUploadRequest } from "./upload";
 
 const UUID = "0f8fad5b-d9cb-469f-a165-70867728950e";
@@ -79,6 +79,48 @@ describe("serveMedia", () => {
 
 	it("rejects writes", async () => {
 		expect((await get(`/media/1200/${KEY}`, {}, "POST")).status).toBe(405);
+	});
+});
+
+describe("the home video", () => {
+	const VIDEO = `photos/site/${UUID}.mp4`;
+	const url = (q: Record<string, string>) => new URL(`https://x.test/api/admin/upload?${new URLSearchParams(q)}`);
+	const h = (type: string, length: number) => new Headers({ "content-type": type, "content-length": String(length) });
+
+	it("allows .mp4 keys only for a site video", () => {
+		expect(parseUploadKey(VIDEO)).toEqual({ projectId: "site", mediaId: UUID, ext: "mp4" });
+		expect(parseUploadKey(`photos/p1/${UUID}.mp4`)).toBeNull();
+		expect(parseMediaPath(`/media/video/${VIDEO}`)).toEqual({ width: "video", key: VIDEO });
+		expect(parseMediaPath(`/media/video/${KEY}`)).toBeNull();
+		expect(parseMediaPath(`/media/1200/${VIDEO}`)).toBeNull();
+	});
+
+	it("uploads an MP4 of up to 40 MB to video/<key>, and nothing else there", () => {
+		const r = parseUploadRequest(url({ target: "video", key: VIDEO }), h("video/mp4", 1000));
+		expect(r).toMatchObject({ ok: true, target: { bucket: "media", objectKey: `video/${VIDEO}` } });
+		expect(parseUploadRequest(url({ target: "video", key: VIDEO }), h("video/mp4", 41 * 1024 * 1024))).toMatchObject({ ok: false, status: 413 });
+		expect(parseUploadRequest(url({ target: "video", key: VIDEO }), h("video/quicktime", 10))).toMatchObject({ ok: false, status: 415 });
+		expect(parseUploadRequest(url({ target: "video", key: `photos/site/${UUID}.webp` }), h("video/mp4", 10))).toMatchObject({ ok: false, status: 400 });
+		expect(parseUploadRequest(url({ target: "1200", key: VIDEO }), h("image/webp", 10))).toMatchObject({ ok: false, status: 400 });
+		expect(parseUploadRequest(url({ target: "original", key: VIDEO }), h("image/jpeg", 10))).toMatchObject({ ok: false, status: 400 });
+	});
+
+	it("serves byte ranges of the video", async () => {
+		let asked: { key: string; range?: string } | null = null;
+		const reader: MediaReader = {
+			async get(key, options) {
+				asked = { key, range: options?.range?.get("range") ?? undefined };
+				return { httpEtag: '"v"', size: 1000, httpMetadata: { contentType: "video/mp4" }, range: { offset: 100, length: 50 }, body: new Response("x".repeat(50)).body! };
+			},
+		};
+		const path = `/media/video/${VIDEO}`;
+		const res = await serveMedia(new Request(`https://x.test${path}`, { headers: { range: "bytes=100-149" } }), reader, path);
+		expect(asked).toEqual({ key: `video/${VIDEO}`, range: "bytes=100-149" });
+		expect(res.status).toBe(206);
+		expect(res.headers.get("content-range")).toBe("bytes 100-149/1000");
+		expect(res.headers.get("accept-ranges")).toBe("bytes");
+		expect(byteRange({ suffix: 200 }, 1000)).toEqual({ start: 800, end: 999 });
+		expect(byteRange({ offset: 900 }, 1000)).toEqual({ start: 900, end: 999 });
 	});
 });
 

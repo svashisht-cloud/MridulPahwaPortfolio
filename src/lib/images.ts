@@ -53,3 +53,9 @@ export function imageUrl(key: string, width: ImageWidth, base: string = MEDIA_BA
 export function buildSrcSet(key: string, base: string = MEDIA_BASE): string {
 	return IMAGE_WIDTHS.map((w) => `${imageUrl(key, w, base)} ${w}w`).join(", ");
 }
+
+/** The home video's URL (one file, no sizes): `${base}/video/<key>`, or `/media/video/<key>` without a media domain. */
+export function videoUrl(key: string, base: string = MEDIA_BASE): string {
+	const path = `video/${key.replace(/^\/+/, "")}`;
+	return base ? `${base.replace(/\/+$/, "")}/${path}` : `/media/${path}`;
+}

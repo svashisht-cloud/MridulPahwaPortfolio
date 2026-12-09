@@ -239,6 +239,7 @@ describe("parseSettings", () => {
 			tagline: "Event & Wedding Photographer",
 			heroHeadline: ["Timeless visuals for", "extraordinary moments."],
 			strip: null,
+			homeVideo: null,
 		});
 		expect(parseSettings([{ key: "cursor", value: '"laser"' }]).cursor).toBe("viewfinder");
 		expect(parseSettings([{ key: "hero_text", value: '"huge"' }]).heroText).toBe("medium");

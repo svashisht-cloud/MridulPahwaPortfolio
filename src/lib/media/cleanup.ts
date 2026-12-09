@@ -1,5 +1,6 @@
 import type { Db } from "../data/queries";
 import { IMAGE_WIDTHS, variantKey } from "../images";
+import { videoObjectKey } from "./keys";
 
 /** Renew the abandonment deadline before streaming each part. Published keys are immutable. */
 export async function beginUpload(db: Db, key: string): Promise<"upload" | "saved" | "expired"> {
@@ -46,7 +47,8 @@ export async function drainMediaCleanup(db: Db, storage: Storage): Promise<void>
 	const keys = (claimed.results as { r2_key: string }[]).map((r) => r.r2_key);
 	if (!keys.length) return;
 	await Promise.all([
-		media.delete(keys.flatMap((key) => IMAGE_WIDTHS.map((w) => variantKey(key, w)))),
+		// A key is a photo (two copies) or the home video (one file); deleting what isn't there is a no-op.
+		media.delete(keys.flatMap((key) => (key.endsWith(".mp4") ? [videoObjectKey(key)] : IMAGE_WIDTHS.map((w) => variantKey(key, w))))),
 		originals.delete(keys),
 	]);
 	await db.prepare(`UPDATE media_cleanup SET state = 'retired', lease = NULL WHERE lease = ?`).bind(lease).all();
