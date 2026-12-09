@@ -74,6 +74,13 @@
 		}
 	],
 	/**
+	 * The site lives only on mridulpahwa.com (custom domain, attached in the dashboard).
+	 * Off: the *.workers.dev address and per-version preview URLs, which would be
+	 * second addresses for the admin.
+	 */
+	"workers_dev": false,
+	"preview_urls": false,
+	/**
 	 * Contact form -> email via Cloudflare Email Routing. The destination must be a
 	 * verified Email Routing address and the sender must be on the site's zone.
 	 * Set the addresses once the sending domain and destination are verified.

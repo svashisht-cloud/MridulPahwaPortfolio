@@ -1,5 +1,6 @@
 /**
  * Worker entry. In front of OpenNext's generated worker it:
+ *   0. redirects www.<domain> to <domain>,
  *   1. checks the admin login (Access JWT) for /admin* and /api/admin*,
  *   2. streams admin photo uploads (PUT /api/admin/upload) into R2,
  *   3. serves stored photos (GET /media/<width>/<key>) from R2,
@@ -89,6 +90,12 @@ const worker = {
 	},
 	async fetch(request: Request, env: CloudflareEnv, ctx: ExecutionContext): Promise<Response> {
 		const url = new URL(request.url);
+
+		// One address: www.<domain> -> <domain>, path and query kept.
+		if (url.hostname.startsWith("www.")) {
+			url.hostname = url.hostname.slice(4);
+			return Response.redirect(url.toString(), 301);
+		}
 
 		if (url.pathname.startsWith("/media/")) return serveMedia(request, env.MEDIA_BUCKET, url.pathname);
 
