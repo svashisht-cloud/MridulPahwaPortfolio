@@ -1,5 +1,5 @@
 /**
- * PUT /api/admin/upload?target=<1200|2560|original>&key=<r2_key>
+ * PUT /api/admin/upload?target=<1200|2560|original|video>&key=<r2_key>
  *
  * The admin's browser sends each file here and the Worker streams it into R2
  * through the bucket binding: no presigned URLs, API token or CORS. The bytes
@@ -7,12 +7,16 @@
  * route handler under `next dev` (buffered). The caller checks admin auth first.
  */
 import { isImageWidth, variantKey } from "../images";
-import { SITE_ASSETS, parseUploadKey } from "./keys";
+import { HOME_VIDEO_LIMITS } from "../types";
+import { SITE_ASSETS, parseUploadKey, videoObjectKey } from "./keys";
 
 /** Workers Free/Pro reject request bodies over 100 MB anyway. */
 export const MAX_ORIGINAL_BYTES = 100 * 1024 * 1024;
 /** A 2560px web copy is a few MB; anything near this is a bug. */
 export const MAX_VARIANT_BYTES = 20 * 1024 * 1024;
+
+/** The home video: one MP4, stored as uploaded (the admin checks length and size first). */
+export const MAX_VIDEO_BYTES = HOME_VIDEO_LIMITS.maxBytes;
 
 export const ORIGINAL_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 const VARIANT_TYPE = { webp: "image/webp", jpg: "image/jpeg" } as const;
@@ -41,6 +45,17 @@ export function parseUploadRequest(url: URL, headers: Headers): ParseResult {
 	const length = lengthHeader === null ? NaN : Number(lengthHeader);
 	if (!Number.isInteger(length) || length <= 0) return { ok: false, status: 411, error: "Content-Length required." };
 
+	// The video and the photo targets never share a key: .mp4 only as a video, and only there.
+	if ((which === "video") !== (parsed.ext === "mp4")) return { ok: false, status: 400, error: "Bad target." };
+	if (which === "video") {
+		if (contentType !== "video/mp4") return { ok: false, status: 415, error: "The video must be an MP4." };
+		if (length > MAX_VIDEO_BYTES) return { ok: false, status: 413, error: "The video is over 40 MB." };
+		return {
+			ok: true,
+			target: { key, bucket: "media", objectKey: videoObjectKey(key), projectId: parsed.projectId, contentType, maxBytes: MAX_VIDEO_BYTES },
+		};
+	}
+
 	if (which === "original") {
 		if (!(ORIGINAL_TYPES as readonly string[]).includes(contentType)) {
 			return { ok: false, status: 415, error: "Originals must be JPEG, PNG or WebP." };
@@ -54,7 +69,7 @@ export function parseUploadRequest(url: URL, headers: Headers): ParseResult {
 
 	const width = Number(which);
 	if (!isImageWidth(width)) return { ok: false, status: 400, error: "Bad target." };
-	if (contentType !== VARIANT_TYPE[parsed.ext]) return { ok: false, status: 415, error: "Web copy type doesn't match its key." };
+	if (contentType !== VARIANT_TYPE[parsed.ext as "webp" | "jpg"]) return { ok: false, status: 415, error: "Web copy type doesn't match its key." };
 	if (length > MAX_VARIANT_BYTES) return { ok: false, status: 413, error: "Web copy is too large." };
 	return {
 		ok: true,

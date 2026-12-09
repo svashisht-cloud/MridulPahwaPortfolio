@@ -8,6 +8,7 @@ import { api } from "./api";
 import { SplitLetters } from "../fx/SplitLetters";
 import { PhotoPicker } from "./PhotoPicker";
 import { HomeTextCards } from "./SettingsEditor";
+import { HomeVideoEditor } from "./HomeVideoEditor";
 
 interface HeroState {
 	photos: AdminPhoto[];
@@ -273,6 +274,8 @@ export function HeroEditor() {
 					)}
 				</div>
 			</section>
+
+			<HomeVideoEditor />
 
 			<HomeTextCards />
 

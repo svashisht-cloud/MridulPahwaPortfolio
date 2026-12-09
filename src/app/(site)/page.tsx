@@ -6,6 +6,7 @@ import { HomeCta } from "@/components/home/HomeCta";
 import { HomeIntro } from "@/components/home/HomeIntro";
 import { HomeReviews } from "@/components/home/HomeReviews";
 import { HomeStrip } from "@/components/home/HomeStrip";
+import { HomeVideo } from "@/components/home/HomeVideo";
 import { PartnerSection } from "@/components/home/PartnerSection";
 import { StackHeights } from "@/components/home/StackHeights";
 import { StackSnap } from "@/components/home/StackSnap";
@@ -14,7 +15,7 @@ import { getHome, getSettings } from "@/lib/data";
 import { stripLinks } from "@/lib/services";
 
 /**
- * Home, as a pitch: hero, then "what I do" (with the services marquee on
+ * Home, as a pitch: hero, the video (when one is set), then "what I do" (with the services marquee on
  * top), featured projects, a film strip to drag through, partner up, kind words (reviews and "trusted by"), "it's me" and the closing call to
  * action. The sections are a card stack: each slides up over the one before
  * while that one drifts up and dims (`.stack` in globals.css).
@@ -34,6 +35,11 @@ export default async function HomePage() {
 			<StackSection index={++n} tone="hero">
 				<HomeHero panels={hero} headline={settings.heroHeadline} textSize={settings.heroText} />
 			</StackSection>
+			{settings.homeVideo?.enabled && (
+				<StackSection index={++n} tone="hero" aria-label={settings.homeVideo.caption || "Showreel"}>
+					<HomeVideo video={settings.homeVideo} />
+				</StackSection>
+			)}
 			<StackSection index={++n} tone="paper" aria-label="What I do" id="what-i-do">
 				<HomeIntro />
 				{/* With nothing featured, the services band stays under the intro. */}

@@ -70,3 +70,41 @@ describe("0004_media_cleanup_repair", () => {
 			.toEqual({ state: "removed", lease: "x" });
 	});
 });
+
+describe("0005_home_video", () => {
+	const VIDEO = "photos/site/9b2c1e7a-4f3d-4a8e-9c1b-2d3e4f5a6b7c.mp4";
+	const POSTER = "photos/site/3a1f0c9e-8d7b-4c6a-b5e4-f3d2c1b0a998.webp";
+	const live = () => {
+		// The remote D1's history: the draft 0003, the repair, then this.
+		const db = fixed(build(read("src/lib/media/fixtures/0003-remote-draft.sql")));
+		db.exec(migration("0005_home_video.sql"));
+		return db;
+	};
+	const referenced = (db: DatabaseSync) =>
+		(db.prepare("SELECT r2_key FROM referenced_photo_keys WHERE r2_key LIKE 'photos/site/%' ORDER BY r2_key").all() as { r2_key: string }[]).map(
+			(r) => r.r2_key,
+		);
+
+	it("applies on the remote's history, and the video's files count as in use", () => {
+		const db = live();
+		db.exec(`INSERT INTO settings (key, value) VALUES ('home_video', '${JSON.stringify({ video: { r2Key: VIDEO }, poster: { r2Key: POSTER } })}')`);
+		expect(referenced(db)).toEqual(["photos/site/mridul.jpg", POSTER, VIDEO].sort());
+	});
+
+	it("still counts logos and the About photo, and ignores a malformed setting", () => {
+		const db = live();
+		db.exec(`INSERT INTO settings (key, value) VALUES
+			('trusted', '{"items":[{"logo":{"r2Key":"photos/site/logo.webp"}}]}'),
+			('about_photo', '{"r2Key":"photos/site/me.webp"}'),
+			('home_video', '{oops')`);
+		expect(referenced(db)).toEqual(["photos/site/logo.webp", "photos/site/me.webp", "photos/site/mridul.jpg"]);
+	});
+
+	it("refuses saving a video whose file was already deleted", () => {
+		const db = live();
+		db.exec(`INSERT INTO media_cleanup (r2_key, state, due_at) VALUES ('${VIDEO}', 'retired', 0)`);
+		expect(() =>
+			db.exec(`INSERT INTO settings (key, value) VALUES ('home_video', '${JSON.stringify({ video: { r2Key: VIDEO }, poster: { r2Key: POSTER } })}')`),
+		).toThrow(/Photo has expired/);
+	});
+});

@@ -215,6 +215,23 @@ export interface StripWord {
 	serviceId: string | null;
 }
 
+/**
+ * The home page video section (under the hero): an MP4 of 10–30 s and its still
+ * frame. Both live under `photos/site/` (the MP4 at `video/<key>` in the media
+ * bucket, the poster as the usual two web copies). `enabled` hides it without deleting.
+ */
+export interface HomeVideo {
+	video: { r2Key: string; width: number; height: number; duration: number };
+	poster: { r2Key: string; width: number; height: number };
+	caption: string;
+	/** Show a sound button (the clip has audio worth hearing). */
+	sound: boolean;
+	enabled: boolean;
+}
+
+/** Home video limits, checked in the admin's browser and again on save. */
+export const HOME_VIDEO_LIMITS = { minSeconds: 10, maxSeconds: 30, maxBytes: 40 * 1024 * 1024 } as const;
+
 /** Lines in the home hero headline (the first is in the accent colour). */
 export const HERO_HEADLINE_LINES = 2;
 
@@ -227,6 +244,8 @@ export interface Settings {
 	heroHeadline: string[];
 	/** The home page's moving band of words; null = one per visible service. */
 	strip: StripWord[] | null;
+	/** The video section under the home hero; null = none. */
+	homeVideo: HomeVideo | null;
 	whatsapp: { number: string; message: string };
 	calendlyUrl: string;
 	contactEmail: string;

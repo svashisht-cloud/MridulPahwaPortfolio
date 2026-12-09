@@ -17,6 +17,7 @@ import type {
 	ServiceItem,
 	Settings,
 	SocialLink,
+	HomeVideo,
 	StripWord,
 	TrustedContent,
 	TrustedItem,
@@ -235,6 +236,7 @@ export const DEFAULT_SETTINGS: Settings = {
 	tagline: SITE_TAGLINE,
 	heroHeadline: [...HERO_HEADLINE],
 	strip: null,
+	homeVideo: null,
 	whatsapp: { number: "", message: "" },
 	calendlyUrl: "",
 	contactEmail: "",
@@ -255,6 +257,7 @@ export const SETTING_KEYS = {
 	tagline: "site_tagline",
 	heroHeadline: "hero_headline",
 	strip: "services_strip",
+	homeVideo: "home_video",
 	whatsapp: "whatsapp",
 	calendlyUrl: "calendly_url",
 	contactEmail: "contact_email",
@@ -325,6 +328,30 @@ export function parseStrip(v: unknown): StripWord[] | null {
 		const id = str(e.serviceId);
 		return [{ text, serviceId: id && SERVICE_ID_RE.test(id) ? id : null }];
 	});
+}
+
+/** The home video's keys (same rules as VIDEO_KEY in src/lib/media/keys.ts; the poster is a site photo). */
+const UUID = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
+const HOME_VIDEO_KEY_RE = new RegExp(`^photos/site/${UUID}\\.mp4$`);
+const POSTER_KEY_RE = new RegExp(`^photos/site/${UUID}\\.(webp|jpg)$`);
+
+const positive = (v: unknown) => (Number(v) > 0 && Number.isFinite(Number(v)) ? Number(v) : 0);
+
+/** Stored home video -> clean value, or null (none, or not usable: the section stays hidden). */
+export function parseHomeVideo(v: unknown): HomeVideo | null {
+	if (!isObject(v) || !isObject(v.video) || !isObject(v.poster)) return null;
+	const { video, poster } = v;
+	if (typeof video.r2Key !== "string" || !HOME_VIDEO_KEY_RE.test(video.r2Key)) return null;
+	if (typeof poster.r2Key !== "string" || !POSTER_KEY_RE.test(poster.r2Key)) return null;
+	const [vw, vh, duration, pw, ph] = [video.width, video.height, video.duration, poster.width, poster.height].map(positive);
+	if (!vw || !vh || !duration || !pw || !ph) return null;
+	return {
+		video: { r2Key: video.r2Key, width: Math.round(vw), height: Math.round(vh), duration: Math.round(duration * 10) / 10 },
+		poster: { r2Key: poster.r2Key, width: Math.round(pw), height: Math.round(ph) },
+		caption: (str(v.caption) ?? "").trim().slice(0, 40),
+		sound: v.sound === true,
+		enabled: v.enabled !== false,
+	};
 }
 
 /** Stored About photo -> clean value, or null (use the built-in photo). */
@@ -414,6 +441,7 @@ export function parseSettings(rows: SettingRow[]): Settings {
 		if (lines.length > 0) s.heroHeadline = lines;
 	}
 	s.strip = parseStrip(raw.get("services_strip"));
+	s.homeVideo = parseHomeVideo(raw.get("home_video"));
 
 	return s;
 }

@@ -151,4 +151,18 @@ describe("parseSettingsPatch: trusted and Google link", () => {
 		expect(strip.errors["strip.2.text"]).toBeTruthy();
 		expect(parseSettingsPatch({ strip: "x" }).errors.strip).toBeTruthy();
 	});
+	it("checks the home video", () => {
+		const v = {
+			video: { r2Key: "photos/site/9b2c1e7a-4f3d-4a8e-9c1b-2d3e4f5a6b7c.mp4", width: 1920, height: 1080, duration: 18.44 },
+			poster: { r2Key: "photos/site/3a1f0c9e-8d7b-4c6a-b5e4-f3d2c1b0a998.webp", width: 1920, height: 1080 },
+			caption: "  Showreel  ",
+			sound: true,
+		};
+		expect(parseSettingsPatch({ homeVideo: v }).data.homeVideo).toEqual({ ...v, video: { ...v.video, duration: 18.4 }, caption: "Showreel", enabled: true });
+		expect(parseSettingsPatch({ homeVideo: null }).data).toEqual({ homeVideo: null });
+		expect(parseSettingsPatch({ homeVideo: { ...v, video: { ...v.video, duration: 45 } } }).errors.homeVideo).toMatch(/10 to 30/);
+		expect(parseSettingsPatch({ homeVideo: { ...v, video: { ...v.video, r2Key: "photos/p1/x.mp4" } } }).errors.homeVideo).toBeTruthy();
+		// Malformed is an error, never "none".
+		expect(parseSettingsPatch({ homeVideo: "x" })).toMatchObject({ data: {}, errors: { homeVideo: expect.any(String) } });
+	});
 });

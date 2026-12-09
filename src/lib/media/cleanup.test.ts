@@ -213,6 +213,51 @@ describe("site photos (logos and the About photo)", () => {
 	});
 });
 
+describe("the home video", () => {
+	const VIDEO = "photos/site/9b2c1e7a-4f3d-4a8e-9c1b-2d3e4f5a6b7c.mp4";
+	const POSTER = "photos/site/3a1f0c9e-8d7b-4c6a-b5e4-f3d2c1b0a998.webp";
+	const VIDEO_2 = "photos/site/5d4c3b2a-1f0e-4d9c-8b7a-6f5e4d3c2b1a.mp4";
+	const homeVideo = (video = VIDEO) => ({
+		video: { r2Key: video, width: 1920, height: 1080, duration: 20 },
+		poster: { r2Key: POSTER, width: 1920, height: 1080 },
+		caption: "",
+		sound: false,
+		enabled: true,
+	});
+
+	it("keeps a saved video past the 24-hour upload deadline", async () => {
+		for (const key of [VIDEO, POSTER]) {
+			expect(await beginUpload(db, key)).toBe("upload");
+			expect(await finishUpload(db, key)).toBe(true);
+		}
+		await adminSetSettings(db, { homeVideo: homeVideo() });
+		makeDue(VIDEO);
+		makeDue(POSTER);
+		const s = storage();
+		await drainMediaCleanup(db, s.env);
+		expect(s.media.deleted).toEqual([]);
+		expect(await beginUpload(db, VIDEO)).toBe("saved");
+	});
+
+	it("deletes a replaced video's file, keeping the poster still in use", async () => {
+		await adminSetSettings(db, { homeVideo: homeVideo() });
+		await adminSetSettings(db, { homeVideo: homeVideo(VIDEO_2) });
+		const s = storage();
+		await drainMediaCleanup(db, s.env);
+		expect(s.media.deleted).toEqual([`video/${VIDEO}`]);
+		expect(queueRow(VIDEO)).toMatchObject({ state: "retired" });
+	});
+
+	it("deletes the video and its poster when it is removed, and refuses it afterwards", async () => {
+		await adminSetSettings(db, { homeVideo: homeVideo() });
+		await adminSetSettings(db, { homeVideo: null });
+		const s = storage();
+		await drainMediaCleanup(db, s.env);
+		expect(s.media.deleted.sort()).toEqual([`1200/${POSTER}`, `2560/${POSTER}`, `video/${VIDEO}`].sort());
+		await expect(adminSetSettings(db, { homeVideo: homeVideo() })).rejects.toThrow(/Photo has expired/);
+	});
+});
+
 describe("adminAddImage retries", () => {
 	it("saving the same upload twice returns the same row instead of failing", async () => {
 		const first = await adminAddImage(db, PROJECT, image(UUID_B));
