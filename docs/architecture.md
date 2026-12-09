@@ -234,8 +234,8 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 ## Contact
 - `/contact` shows the public email, WhatsApp and booking links configured in the admin. The sample WhatsApp number and Calendly link are kept on purpose as demo buttons until real ones are entered. The browser checks `GET /api/contact` before showing the form; it returns `available` and the public Turnstile site key (uncached).
 - The form is validated on the client and again in the Worker with the same `parseContact()`.
-- **Where it goes:** enquiries (and the new-review heads-up from `/api/reviews`) go to the client's existing GoDaddy mailbox `info@mridulpahwa.com` (`CONTACT_TO_EMAIL`), from `enquiries@mridulpahwa.com` (`CONTACT_FROM_EMAIL`, no mailbox needed), with the visitor as Reply-To, so replying in the mailbox answers the visitor.
-- **How it's sent:** Cloudflare **Email Sending** (beta), not Email Routing. The domain's MX, SPF and DMARC records stay GoDaddy's; onboarding adds only `cf-bounce.mridulpahwa.com` (MX, SPF) and `cf-bounce._domainkey.mridulpahwa.com` (DKIM), and leaves the existing DMARC record alone. On the Workers Free plan Email Sending delivers only to verified destination addresses, which is why there is exactly one recipient. The binding's `destination_address` is `info@mridulpahwa.com`, so it can't mail anyone else whatever the code does. `CONTACT_TO_EMAIL` must match it.
+- **Where it goes:** enquiries (and the new-review heads-up from `/api/reviews`) go to the client's existing GoDaddy mailbox `info@mridulpahwa.com` (`CONTACT_TO_EMAIL`), from `enquiries@notify.mridulpahwa.com` (`CONTACT_FROM_EMAIL`, no mailbox needed), with the visitor as Reply-To, so replying in the mailbox answers the visitor.
+- **How it's sent:** Cloudflare **Email Sending** (beta), not Email Routing. Mail is sent from the subdomain `notify.mridulpahwa.com`, which is what's onboarded: its records are `cf-bounce.notify.` (MX, SPF), `cf-bounce._domainkey.notify.` (DKIM) and `_dmarc.notify.` (`p=reject`). The main domain's MX, SPF and DMARC records stay GoDaddy's and untouched. On the Workers Free plan Email Sending delivers only to verified destination addresses, which is why there is exactly one recipient. The binding's `destination_address` is `info@mridulpahwa.com`, so it can't mail anyone else whatever the code does. `CONTACT_TO_EMAIL` must match it.
 - **Spam protection, in order:**
   1. Honeypot (`website`) and fill time: filled, or sent under 3 s after the form appeared → fake success, nothing sent, nothing counted.
   2. Rate limits (`ratelimits` in `wrangler.jsonc`): `CONTACT_IP_LIMIT` 3 a minute per `cf-connecting-ip`, `CONTACT_SITE_LIMIT` 10 a minute for the whole site. Approximate and per Cloudflare location. A limiter error or a missing binding refuses (429).
@@ -244,10 +244,10 @@ INDEX projects(status, sort_order); projects(featured, home_order); projects(cat
 - **Configuration:** `TURNSTILE_SITE_KEY` is a var (public); `TURNSTILE_SECRET_KEY` is a Worker secret. If either key or any email setting is missing, the form stays hidden and POST answers 503.
 - **Locally:** `.dev.vars` holds Cloudflare's Turnstile test keys (always pass, the widget says "for testing only"); wrangler simulates the email binding and saves messages under `.wrangler/tmp/email/`; nothing is delivered.
 - **Setup (once, in the Cloudflare dashboard):**
-  1. Compute → Email Service → Email Sending → Onboard Domain → `mridulpahwa.com`; accept the `cf-bounce` records. Don't enable Email Routing and don't touch the GoDaddy MX, SPF, DKIM or DMARC records.
+  1. Compute → Email Service → Email Sending → Onboard Domain → `notify.mridulpahwa.com` (done 2026-12-09); accept its records. Don't enable Email Routing and don't touch the GoDaddy MX, SPF, DKIM or DMARC records.
   2. Email Service → destination addresses: add `info@mridulpahwa.com`; the client clicks the verification email in that mailbox.
   3. Turnstile → Add widget for `mridulpahwa.com` (Managed). Put the site key in `wrangler.jsonc` `TURNSTILE_SITE_KEY`; run `npx wrangler secret put TURNSTILE_SECRET_KEY` with the secret.
-  4. Deploy (merge to `main`). Check: `GET /api/contact` says available, and a test enquiry arrives in `info@`, with Reply-To set to the visitor's address.
+  4. Deploy (merge to `main`). Until steps 1 and 2 are done and the domain shows Active, a send fails with 502. Check: `GET /api/contact` says available, and a test enquiry arrives in `info@`, with Reply-To set to the visitor's address.
 
 ## Scrolling
 - A refresh starts at the top: `SmoothScroll` marks the history entry `scrollRestoration = "manual"` on `pagehide` and scrolls to 0 on a reload (unless the URL has a #hash). Back and forward inside the site keep their position.

@@ -83,8 +83,8 @@
 	/**
 	 * Enquiry and new-review emails, via Cloudflare Email Sending (not Email Routing:
 	 * the domain's mail stays with GoDaddy, so its MX/SPF/DMARC records are untouched).
-	 * mridulpahwa.com is onboarded under Email Service > Email Sending, which adds its
-	 * own records on cf-bounce.mridulpahwa.com. On the Workers Free plan Email Sending
+	 * The subdomain notify.mridulpahwa.com is onboarded under Email Service > Email Sending
+	 * (its own cf-bounce, DKIM and DMARC records), so the main domain's DNS is untouched. On the Workers Free plan Email Sending
 	 * delivers only to verified destination addresses, so info@ must be verified there.
 	 * `destination_address` locks the binding to that one inbox: nothing else can be
 	 * mailed, whatever the code does.
@@ -114,8 +114,8 @@
 	"vars": {
 		/** Enquiries go to the client's GoDaddy mailbox; must equal send_email's destination_address. */
 		"CONTACT_TO_EMAIL": "info@mridulpahwa.com",
-		/** Any address on the onboarded domain; no mailbox needed. The visitor is the Reply-To. */
-		"CONTACT_FROM_EMAIL": "enquiries@mridulpahwa.com",
+		/** Any address on the onboarded sending subdomain; no mailbox needed. The visitor is the Reply-To. */
+		"CONTACT_FROM_EMAIL": "enquiries@notify.mridulpahwa.com",
 		/**
 		 * Turnstile (Cloudflare dashboard > Turnstile, widget for mridulpahwa.com). The site
 		 * key is public; the secret is a Worker secret: wrangler secret put TURNSTILE_SECRET_KEY.
