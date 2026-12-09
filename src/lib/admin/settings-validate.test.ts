@@ -135,4 +135,20 @@ describe("parseSettingsPatch: trusted and Google link", () => {
 		expect(parseSettingsPatch({ googleReviewUrl: "" }).data.googleReviewUrl).toBe("");
 		expect(parseSettingsPatch({ googleReviewUrl: "g.page" }).errors.googleReviewUrl).toBeTruthy();
 	});
+	it("checks the header, hero headline and band words", () => {
+		expect(parseSettingsPatch({ siteName: "  Studio ", tagline: " Films " }).data).toEqual({ siteName: "Studio", tagline: "Films" });
+		expect(parseSettingsPatch({ siteName: " " }).errors.siteName).toBeTruthy();
+		expect(parseSettingsPatch({ heroHeadline: ["A", " ", "B"] }).errors.heroHeadline).toBeTruthy();
+		expect(parseSettingsPatch({ heroHeadline: [" "] }).errors.heroHeadline).toBeTruthy();
+		expect(parseSettingsPatch({ heroHeadline: ["A", ""] }).data.heroHeadline).toEqual(["A"]);
+		expect(parseSettingsPatch({ strip: null }).data).toEqual({ strip: null });
+		const strip = parseSettingsPatch({ strip: [{ text: "Weddings", serviceId: "weddings" }, { text: "Films", serviceId: "NOPE" }, { text: "" }] });
+		expect(strip.data.strip).toEqual([
+			{ text: "Weddings", serviceId: "weddings" },
+			{ text: "Films", serviceId: null },
+			{ text: "", serviceId: null },
+		]);
+		expect(strip.errors["strip.2.text"]).toBeTruthy();
+		expect(parseSettingsPatch({ strip: "x" }).errors.strip).toBeTruthy();
+	});
 });

@@ -17,11 +17,13 @@ import type {
 	ServiceItem,
 	Settings,
 	SocialLink,
+	StripWord,
 	TrustedContent,
 	TrustedItem,
 } from "../types";
-import { CURSOR_STYLES, isHeroTextSize } from "../types.ts"; // .ts: reached from scripts/seed.mts (plain Node)
+import { CURSOR_STYLES, HERO_HEADLINE_LINES, isHeroTextSize } from "../types.ts"; // .ts: reached from scripts/seed.mts (plain Node)
 import { DEFAULT_SERVICES } from "../services.ts"; // .ts: reached from scripts/seed.mts (plain Node)
+import { HERO_HEADLINE, SITE_NAME, SITE_TAGLINE } from "../site-config.ts";
 
 // ---------- raw row shapes (as D1 returns them) ----------
 
@@ -229,6 +231,10 @@ export function rowToProjectCard(r: ProjectCardRow): ProjectCard {
 
 /** Used for any missing or malformed key. Keep these neutral: they render on the public site. */
 export const DEFAULT_SETTINGS: Settings = {
+	siteName: SITE_NAME,
+	tagline: SITE_TAGLINE,
+	heroHeadline: [...HERO_HEADLINE],
+	strip: null,
 	whatsapp: { number: "", message: "" },
 	calendlyUrl: "",
 	contactEmail: "",
@@ -245,6 +251,10 @@ export const DEFAULT_SETTINGS: Settings = {
 
 /** Settings field -> its row key in the `settings` table. */
 export const SETTING_KEYS = {
+	siteName: "site_name",
+	tagline: "site_tagline",
+	heroHeadline: "hero_headline",
+	strip: "services_strip",
 	whatsapp: "whatsapp",
 	calendlyUrl: "calendly_url",
 	contactEmail: "contact_email",
@@ -304,6 +314,18 @@ const percent = (v: unknown, fallback: number) => {
 	const n = Number(v);
 	return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : fallback;
 };
+
+/** Stored band words -> clean list (no text, no word), or null (automatic: the services). */
+export function parseStrip(v: unknown): StripWord[] | null {
+	if (!Array.isArray(v)) return null;
+	return v.flatMap((e): StripWord[] => {
+		if (!isObject(e)) return [];
+		const text = str(e.text)?.trim();
+		if (!text) return [];
+		const id = str(e.serviceId);
+		return [{ text, serviceId: id && SERVICE_ID_RE.test(id) ? id : null }];
+	});
+}
 
 /** Stored About photo -> clean value, or null (use the built-in photo). */
 export function parseAboutPhoto(v: unknown): AboutPhoto | null {
@@ -381,6 +403,17 @@ export function parseSettings(rows: SettingRow[]): Settings {
 
 	const heroText = raw.get("hero_text");
 	if (isHeroTextSize(heroText)) s.heroText = heroText;
+
+	const name = str(raw.get("site_name"))?.trim();
+	if (name) s.siteName = name;
+	const tagline = str(raw.get("site_tagline"));
+	if (tagline !== undefined) s.tagline = tagline.trim();
+	const headline = raw.get("hero_headline");
+	if (Array.isArray(headline)) {
+		const lines = headline.flatMap((l) => (typeof l === "string" && l.trim() ? [l.trim()] : [])).slice(0, HERO_HEADLINE_LINES);
+		if (lines.length > 0) s.heroHeadline = lines;
+	}
+	s.strip = parseStrip(raw.get("services_strip"));
 
 	return s;
 }

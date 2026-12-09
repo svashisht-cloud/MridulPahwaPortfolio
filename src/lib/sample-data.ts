@@ -6,6 +6,7 @@
  */
 import manifest from "./sample-manifest.json" with { type: "json" };
 import { DEFAULT_SERVICES } from "./services.ts"; // .ts: scripts/seed.mts runs this file in plain Node
+import { HERO_HEADLINE, SITE_NAME, SITE_TAGLINE } from "./site-config.ts";
 
 /** One sample photo per default service (portrait-shaped, for the /services panel). */
 const SAMPLE_SERVICE_PHOTOS: Record<string, string> = {
@@ -240,6 +241,10 @@ export const SAMPLE_SETTINGS: Settings = {
 	},
 	googleReviewUrl: "",
 	aboutPhoto: null,
+	siteName: SITE_NAME,
+	tagline: SITE_TAGLINE,
+	heroHeadline: [...HERO_HEADLINE],
+	strip: null,
 };
 
 /**

@@ -17,8 +17,8 @@ export function Marquee({ items, label, id }: { items: readonly MarqueeItem[]; l
 	return (
 		<section id={id} className="marquee" aria-label={label}>
 			<ul className="sr-only">
-				{items.map((t) => (
-					<li key={t.label}>{t.href ? <Link href={t.href}>{t.label}</Link> : t.label}</li>
+				{items.map((t, i) => (
+					<li key={i}>{t.href ? <Link href={t.href}>{t.label}</Link> : t.label}</li>
 				))}
 			</ul>
 			<div className="marquee__track" aria-hidden="true">

@@ -172,7 +172,7 @@ export function MediaGrid({ projectId, media, coverId, onChange, onSetCover, onE
 									{hero && (
 										<label className="admin-check">
 											<input type="checkbox" checked={hero.ids.includes(m.id)} onChange={() => void toggleHero(m.id)} />
-											Use in home hero (order them in the Home hero tab)
+											Use in home hero (order them in the Home page tab)
 										</label>
 									)}
 									<label className="admin-check">

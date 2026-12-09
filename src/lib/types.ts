@@ -209,7 +209,24 @@ export const HERO_TEXT_SIZES = ["small", "medium", "large"] as const;
 export type HeroTextSize = (typeof HERO_TEXT_SIZES)[number];
 export const isHeroTextSize = (v: unknown): v is HeroTextSize => (HERO_TEXT_SIZES as readonly unknown[]).includes(v);
 
+/** A word in the home page's moving band; `serviceId` links it to that service on /services. */
+export interface StripWord {
+	text: string;
+	serviceId: string | null;
+}
+
+/** Lines in the home hero headline (the first is in the accent colour). */
+export const HERO_HEADLINE_LINES = 2;
+
 export interface Settings {
+	/** The name in the header (and the footer). */
+	siteName: string;
+	/** The line under the name in the header; empty hides it. */
+	tagline: string;
+	/** The home hero headline, one entry per line (1 or 2); the first is in the accent colour. */
+	heroHeadline: string[];
+	/** The home page's moving band of words; null = one per visible service. */
+	strip: StripWord[] | null;
 	whatsapp: { number: string; message: string };
 	calendlyUrl: string;
 	contactEmail: string;

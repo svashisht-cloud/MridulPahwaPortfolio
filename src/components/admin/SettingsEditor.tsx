@@ -4,7 +4,20 @@ import { useEffect, useState } from "react";
 import { SETTINGS_LIMITS, SOCIAL_PRESETS, slugify } from "@/lib/admin/validate";
 import { imageUrl } from "@/lib/images";
 import { MRIDUL_PHOTO, whatsappUrl } from "@/lib/site-config";
-import type { AboutContent, AboutPhoto, Category, CursorStyle, ImageMedia, ServiceItem, Settings, SocialLink, TrustedContent, TrustedItem } from "@/lib/types";
+import { visibleServices } from "@/lib/services";
+import type {
+	AboutContent,
+	AboutPhoto,
+	Category,
+	CursorStyle,
+	ImageMedia,
+	ServiceItem,
+	Settings,
+	SocialLink,
+	StripWord,
+	TrustedContent,
+	TrustedItem,
+} from "@/lib/types";
 import { ApiError, api } from "./api";
 import { uploadLogo } from "./logo";
 import { PhotoPicker } from "./PhotoPicker";
@@ -61,6 +74,21 @@ export function ServicesEditor() {
 			</div>
 			<ServicesCard services={data.settings.services} photos={data.photos} categories={data.categories} save={save} />
 		</div>
+	);
+}
+
+/**
+ * Under the Home page tab: the header's name and tagline, and the moving band
+ * of words under the intro. Both are settings cards (the header is on every page).
+ */
+export function HomeTextCards() {
+	const { data, save, status } = useSettings();
+	if (!data) return status;
+	return (
+		<>
+			<HeaderCard settings={data.settings} save={save} />
+			<StripCard strip={data.settings.strip} services={data.settings.services} save={save} />
+		</>
 	);
 }
 
@@ -282,6 +310,112 @@ function move<T>(list: T[], from: number, to: number): T[] {
 	const [x] = next.splice(from, 1);
 	next.splice(to, 0, x);
 	return next;
+}
+
+// ---------- header ----------
+
+function HeaderCard({ settings, save }: { settings: Settings; save: Save }) {
+	const initial = { siteName: settings.siteName, tagline: settings.tagline };
+	const [form, setForm] = useState(initial);
+	const { errors, run } = useFieldErrors();
+	const dirty = JSON.stringify(form) !== JSON.stringify(initial);
+	return (
+		<Card
+			title="Header"
+			hint="The name at the top of every page (also in the footer) and the line under it."
+			dirty={dirty}
+			onReset={() => setForm(initial)}
+			onSave={() => run(() => save(form), (s) => setForm({ siteName: s.siteName, tagline: s.tagline }))}
+		>
+			<div className="admin-grid-2">
+				<label className="admin-field">
+					<span>Name</span>
+					<input type="text" value={form.siteName} maxLength={40} onChange={(e) => setForm({ ...form, siteName: e.target.value })} />
+					<small className="admin-hint">Also the big signature at the bottom of every page.</small>
+					<Err text={errors.siteName} />
+				</label>
+				<label className="admin-field">
+					<span>Line under the name</span>
+					<input
+						type="text"
+						value={form.tagline}
+						maxLength={60}
+						placeholder="Event & Wedding Photographer"
+						onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+					/>
+					<small className="admin-hint">Leave empty to show only the name.</small>
+				</label>
+			</div>
+		</Card>
+	);
+}
+
+// ---------- services band ----------
+
+function StripCard({ strip, services, save }: { strip: StripWord[] | null; services: ServiceItem[]; save: Save }) {
+	const [list, setList] = useState<StripWord[] | null>(strip);
+	const { errors, run } = useFieldErrors();
+	const dirty = JSON.stringify(list) !== JSON.stringify(strip);
+	const shown = visibleServices(services);
+	const update = (i: number, p: Partial<StripWord>) => setList((l) => l && l.map((x, j) => (j === i ? { ...x, ...p } : x)));
+
+	return (
+		<Card
+			title="Moving band of words"
+			hint="The band that scrolls across the home page under the intro. A word linked to a service takes visitors to it on the Services page."
+			dirty={dirty}
+			onReset={() => setList(strip)}
+			onSave={() => run(() => save({ strip: list }), (s) => setList(s.strip))}
+		>
+			{list === null ? (
+				<>
+					<p className="admin-hint">
+						Automatic: one word per service ({shown.map((s) => s.name).join(", ") || "none shown"}). It follows the Services tab.
+					</p>
+					<span className="admin-row">
+						<button type="button" className="admin-btn" onClick={() => setList(shown.map((s) => ({ text: s.name, serviceId: s.id })))}>
+							Write my own words
+						</button>
+					</span>
+				</>
+			) : (
+				<>
+					{list.length === 0 && <p className="admin-hint">No words: the band is hidden.</p>}
+					{list.map((w, i) => (
+						<div className="admin-row admin-social-row" key={i}>
+							<input type="text" placeholder="Weddings" aria-label="Word" value={w.text} maxLength={40} onChange={(e) => update(i, { text: e.target.value })} />
+							<select value={w.serviceId ?? ""} aria-label="Links to" onChange={(e) => update(i, { serviceId: e.target.value || null })}>
+								<option value="">No link</option>
+								{shown.map((s) => (
+									<option key={s.id} value={s.id}>
+										Links to: {s.name}
+									</option>
+								))}
+							</select>
+							<MoveButtons
+								index={i}
+								count={list.length}
+								onMove={(to) => setList(move(list, i, to))}
+								onRemove={() => setList(list.filter((_, j) => j !== i))}
+							/>
+							<Err text={errors[`strip.${i}.text`]} />
+						</div>
+					))}
+					<Err text={errors.strip} />
+					<span className="admin-row">
+						{list.length < SETTINGS_LIMITS.strip && (
+							<button type="button" className="admin-link" onClick={() => setList([...list, { text: "", serviceId: null }])}>
+								+ Add a word
+							</button>
+						)}
+						<button type="button" className="admin-link" onClick={() => setList(null)}>
+							Go back to automatic (from the services)
+						</button>
+					</span>
+				</>
+			)}
+		</Card>
+	);
 }
 
 // ---------- cursor ----------
