@@ -1064,6 +1064,12 @@ body {
 	color: var(--ink);
 	background: var(--paper);
 }
+/* Covered and a screen behind (StackHeights): let it scroll away. Left pinned,
+ * every layer piles up in the viewport and the GPU runs out of memory. */
+.stack__item[data-passed] {
+	position: relative;
+	top: auto;
+}
 .stack__item + .stack__item {
 	box-shadow: 0 -18px 50px rgb(0 0 0 / 0.22);
 }
